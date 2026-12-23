@@ -1,0 +1,361 @@
+import React from 'react';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { AdminDashboardPage } from '../pages/admin/AdminDashboardPage';
+import { AdminLoginPage } from '../pages/admin/AdminLoginPage';
+import { AdminMasterDataPage } from '../pages/admin/AdminMasterDataPage';
+import { AdminPlantConfigPage } from '../pages/admin/AdminPlantConfigPage';
+import { AdminRolesUsersPage } from '../pages/admin/AdminRolesUsersPage';
+import { BayAllocatorAwaitingPage } from '../pages/bay-allocator/BayAllocatorAwaitingPage';
+import { BayAllocatorDetailPage } from '../pages/bay-allocator/BayAllocatorDetailPage';
+import { BayAllocatorListingPage } from '../pages/bay-allocator/BayAllocatorListingPage';
+import { BayAllocatorLoginPage } from '../pages/bay-allocator/BayAllocatorLoginPage';
+import { BayAllocatorOverduePage } from '../pages/bay-allocator/BayAllocatorOverduePage';
+import { BayCalendarPage } from '../pages/bay-allocator/BayCalendarPage';
+import { BayMasterPage } from '../pages/bay-allocator/BayMasterPage';
+import { BayOperatorDetailPage } from '../pages/bay-operator/BayOperatorDetailPage';
+import { BayOperatorHistoryPage } from '../pages/bay-operator/BayOperatorHistoryPage';
+import { BayOperatorHomePage } from '../pages/bay-operator/BayOperatorHomePage';
+import { BayOperatorLoginPage } from '../pages/bay-operator/BayOperatorLoginPage';
+import { BayOperatorMonitoringPage } from '../pages/bay-operator/BayOperatorMonitoringPage';
+import { BayOperatorTerminalPage } from '../pages/bay-operator/BayOperatorTerminalPage';
+import { BayOpsDetailPage } from '../pages/bay-ops/BayOpsDetailPage';
+import { BayOpsLoginPage } from '../pages/bay-ops/BayOpsLoginPage';
+import { BayOpsRecordsPage } from '../pages/bay-ops/BayOpsRecordsPage';
+import { BayOpsTerminalPage } from '../pages/bay-ops/BayOpsTerminalPage';
+import { BayQrScannerLoginPage } from '../pages/bay-qr-scanner/BayQrScannerLoginPage';
+import { BayQrScannerPage } from '../pages/bay-qr-scanner/BayQrScannerPage';
+import { HomePage } from '../pages/HomePage';
+import { MainEntryGateDetailPage } from '../pages/main-entry-gate/MainEntryGateDetailPage';
+import { MainEntryGateHistoryPage } from '../pages/main-entry-gate/MainEntryGateHistoryPage';
+import { MainEntryGateLoginPage } from '../pages/main-entry-gate/MainEntryGateLoginPage';
+import { MainEntryGatePage } from '../pages/main-entry-gate/MainEntryGatePage';
+import { MainExitGateDetailPage } from '../pages/main-exit-gate/MainExitGateDetailPage';
+import { MainExitGateHistoryPage } from '../pages/main-exit-gate/MainExitGateHistoryPage';
+import { MainExitGateLoginPage } from '../pages/main-exit-gate/MainExitGateLoginPage';
+import { MainExitGatePage } from '../pages/main-exit-gate/MainExitGatePage';
+import { ParkingBayDisplayPage } from '../pages/parking-bay/ParkingBayDisplayPage';
+import { ParkingBayLoginPage } from '../pages/parking-bay/ParkingBayLoginPage';
+import { LoginPage } from '../pages/vehicle-entry-operator/LoginPage';
+import { OperatorHomePage } from '../pages/vehicle-entry-operator/OperatorHomePage';
+import { VehicleDetailPage } from '../pages/vehicle-entry-operator/VehicleDetailPage';
+import { VehicleListingPage } from '../pages/vehicle-entry-operator/VehicleListingPage';
+import { VehicleReentryPage } from '../pages/vehicle-entry-operator/VehicleReentryPage';
+import { VehicleRegistrationPage } from '../pages/vehicle-entry-operator/VehicleRegistrationPage';
+import { WeighbridgeHomePage } from '../pages/weighbridge-operator/WeighbridgeHomePage';
+import { WeighbridgeLoginPage } from '../pages/weighbridge-operator/WeighbridgeLoginPage';
+import { WeighbridgeOperatorLoginPage } from '../pages/weighbridge-operator/WeighbridgeOperatorLoginPage';
+import { WeighbridgeRecordsPage } from '../pages/weighbridge-operator/WeighbridgeRecordsPage';
+import { WeighbridgeTerminalPage } from '../pages/weighbridge-operator/WeighbridgeTerminalPage';
+import { authService } from '../services/authService';
+
+function ProtectedRoute({ children, loginPath = '/login' }) {
+  const session = authService.getStoredSession();
+  if (!session) {
+    return <Navigate to={loginPath} replace />;
+  }
+  return React.cloneElement(children, { session });
+}
+
+export function AppRouter() {
+  return (
+    <Routes>
+      <Route path="/" element={<HomePage />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route
+        path="/vehicle-entry-operator/home"
+        element={
+          <ProtectedRoute>
+            <OperatorHomePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/vehicle-entry-operator/vehicle-registration"
+        element={
+          <ProtectedRoute>
+            <VehicleRegistrationPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/vehicle-entry-operator/re-entry"
+        element={
+          <ProtectedRoute>
+            <VehicleReentryPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/vehicle-entry-operator/vehicle-listing"
+        element={
+          <ProtectedRoute>
+            <VehicleListingPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/vehicle-entry-operator/vehicle-listing/:id"
+        element={
+          <ProtectedRoute>
+            <VehicleDetailPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route path="/bay-allocator/login" element={<BayAllocatorLoginPage />} />
+      <Route
+        path="/bay-allocator/awaiting-allotment"
+        element={
+          <ProtectedRoute loginPath="/bay-allocator/login">
+            <BayAllocatorAwaitingPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/bay-allocator/slot-overdue"
+        element={
+          <ProtectedRoute loginPath="/bay-allocator/login">
+            <BayAllocatorOverduePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/bay-allocator/vehicle-listing"
+        element={
+          <ProtectedRoute loginPath="/bay-allocator/login">
+            <BayAllocatorListingPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/bay-allocator/vehicle-listing/:id"
+        element={
+          <ProtectedRoute loginPath="/bay-allocator/login">
+            <BayAllocatorDetailPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/bay-allocator/calendar"
+        element={
+          <ProtectedRoute loginPath="/bay-allocator/login">
+            <BayCalendarPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/bay-allocator/bay-master"
+        element={
+          <ProtectedRoute loginPath="/bay-allocator/login">
+            <BayMasterPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route path="/parking-bay/login" element={<ParkingBayLoginPage />} />
+      <Route
+        path="/parking-bay/display"
+        element={
+          <ProtectedRoute loginPath="/parking-bay/login">
+            <ParkingBayDisplayPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route path="/weighment-terminal/login" element={<WeighbridgeLoginPage />} />
+      <Route
+        path="/weighment-terminal/home"
+        element={
+          <ProtectedRoute loginPath="/weighment-terminal/login">
+            <WeighbridgeHomePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/weighment-terminal/terminal"
+        element={
+          <ProtectedRoute loginPath="/weighment-terminal/login">
+            <WeighbridgeTerminalPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route path="/weighbridge-operator/login" element={<WeighbridgeOperatorLoginPage />} />
+      <Route
+        path="/weighbridge-operator/records"
+        element={
+          <ProtectedRoute loginPath="/weighbridge-operator/login">
+            <WeighbridgeRecordsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/weighbridge-operator/records/:id"
+        element={
+          <ProtectedRoute loginPath="/weighbridge-operator/login">
+            <WeighbridgeRecordsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route path="/main-entry-gate/login" element={<MainEntryGateLoginPage />} />
+      <Route
+        path="/main-entry-gate/terminal"
+        element={
+          <ProtectedRoute loginPath="/main-entry-gate/login">
+            <MainEntryGatePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/main-entry-gate/history"
+        element={
+          <ProtectedRoute loginPath="/main-entry-gate/login">
+            <MainEntryGateHistoryPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/main-entry-gate/history/:id"
+        element={
+          <ProtectedRoute loginPath="/main-entry-gate/login">
+            <MainEntryGateDetailPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route path="/main-exit-gate/login" element={<MainExitGateLoginPage />} />
+      <Route
+        path="/main-exit-gate/terminal"
+        element={
+          <ProtectedRoute loginPath="/main-exit-gate/login">
+            <MainExitGatePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/main-exit-gate/history"
+        element={
+          <ProtectedRoute loginPath="/main-exit-gate/login">
+            <MainExitGateHistoryPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/main-exit-gate/history/:id"
+        element={
+          <ProtectedRoute loginPath="/main-exit-gate/login">
+            <MainExitGateDetailPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route path="/bay-qr-scanner/login" element={<BayQrScannerLoginPage />} />
+      <Route
+        path="/bay-qr-scanner/terminal"
+        element={
+          <ProtectedRoute loginPath="/bay-qr-scanner/login">
+            <BayQrScannerPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route path="/microweighment-operator/login" element={<BayOperatorLoginPage />} />
+      <Route
+        path="/microweighment-operator/home"
+        element={
+          <ProtectedRoute loginPath="/microweighment-operator/login">
+            <BayOperatorHomePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/microweighment-operator/terminal"
+        element={
+          <ProtectedRoute loginPath="/microweighment-operator/login">
+            <BayOperatorMonitoringPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/microweighment-operator/monitoring"
+        element={
+          <ProtectedRoute loginPath="/microweighment-operator/login">
+            <BayOperatorMonitoringPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/microweighment-operator/history"
+        element={
+          <ProtectedRoute loginPath="/microweighment-operator/login">
+            <BayOperatorHistoryPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/microweighment-operator/history/:id"
+        element={
+          <ProtectedRoute loginPath="/microweighment-operator/login">
+            <BayOperatorDetailPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route path="/bay-operator/login" element={<BayOpsLoginPage />} />
+      <Route
+        path="/bay-operator/terminal"
+        element={
+          <ProtectedRoute loginPath="/bay-operator/login">
+            <BayOpsTerminalPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/bay-operator/records"
+        element={
+          <ProtectedRoute loginPath="/bay-operator/login">
+            <BayOpsRecordsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/bay-operator/records/:id"
+        element={
+          <ProtectedRoute loginPath="/bay-operator/login">
+            <BayOpsDetailPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route path="/admin/login" element={<AdminLoginPage />} />
+      <Route
+        path="/admin/dashboard"
+        element={
+          <ProtectedRoute loginPath="/admin/login">
+            <AdminDashboardPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/plant-config"
+        element={
+          <ProtectedRoute loginPath="/admin/login">
+            <AdminPlantConfigPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/bay-master"
+        element={<Navigate to="/admin/master-data" replace />}
+      />
+      <Route
+        path="/admin/master-data"
+        element={
+          <ProtectedRoute loginPath="/admin/login">
+            <AdminMasterDataPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/roles-users"
+        element={
+          <ProtectedRoute loginPath="/admin/login">
+            <AdminRolesUsersPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}

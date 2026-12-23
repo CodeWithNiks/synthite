@@ -1,0 +1,205 @@
+import React, { useMemo, useState } from 'react';
+import { adminMasterDataService } from '../../services/adminMasterDataService';
+import { ConfirmModal } from '../common/ConfirmModal';
+import { Pagination } from '../common/Pagination';
+import { SearchableSelect } from '../common/SearchableSelect';
+import { SummaryKpiStrip } from '../common/SummaryKpiStrip';
+import { useToast } from '../common/Toast';
+import { FilterBar, FilterSearchInput } from '../common/FilterBar';
+import { DataTable, ActiveStatusCell } from '../common/DataTable';
+
+const STATUS_OPTIONS = [
+  { value: 'active', label: 'Active' },
+  { value: 'inactive', label: 'Inactive' },
+];
+
+function PillSwitch({ checked, onChange, label }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className={`relative inline-flex h-6 w-[44px] shrink-0 cursor-pointer items-center rounded-full border transition-colors duration-state ease-state ${
+        checked ? 'bg-primary border-primary' : 'bg-[#DC2626] border-[#DC2626]'
+      }`}
+    >
+      <span
+        className={`inline-block h-4 w-4 rounded-full bg-white shadow-sm transform transition-transform duration-state ease-state ${
+          checked ? 'translate-x-[22px]' : 'translate-x-[3px]'
+        }`}
+      />
+    </button>
+  );
+}
+
+export function WeighbridgesMasterTab() {
+  const { showToast } = useToast();
+  const [items, setItems] = useState(() => adminMasterDataService.getWeighbridges());
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [pendingToggle, setPendingToggle] = useState(null);
+
+  const stats = useMemo(() => {
+    const total = items.length;
+    const activeCount = items.filter((i) => i.active).length;
+    const inactiveCount = total - activeCount;
+    return { total, activeCount, inactiveCount };
+  }, [items]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return items.filter((item) => {
+      if (statusFilter === 'active' && !item.active) return false;
+      if (statusFilter === 'inactive' && item.active) return false;
+      if (!q) return true;
+      return (
+        item.id.toLowerCase().includes(q) ||
+        item.code.toLowerCase().includes(q) ||
+        item.name.toLowerCase().includes(q) ||
+        item.location.toLowerCase().includes(q)
+      );
+    });
+  }, [items, search, statusFilter]);
+
+  const paginated = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filtered.slice(start, start + pageSize);
+  }, [filtered, currentPage, pageSize]);
+
+  const handleConfirmToggle = () => {
+    if (!pendingToggle) return;
+    const { item, nextVal } = pendingToggle;
+    setPendingToggle(null);
+    const updated = adminMasterDataService.toggleWeighbridgeActive(item.id, nextVal);
+    setItems(updated);
+    showToast({
+      variant: 'success',
+      title: `${item.name} ${nextVal ? 'Activated' : 'Deactivated'}`,
+      message: `${item.code} is now ${nextVal ? 'Active' : 'Inactive'}.`,
+    });
+  };
+
+  return (
+    <div className="space-y-4">
+      <SummaryKpiStrip
+        cards={[
+          { label: 'TOTAL WEIGHBRIDGES', val: stats.total, icon: 'scale', bg: 'bg-[#1D4ED8]' },
+          { label: 'ACTIVE', val: stats.activeCount, icon: 'check_circle', bg: 'bg-[#16A34A]' },
+          { label: 'INACTIVE', val: stats.inactiveCount, icon: 'block', bg: 'bg-[#DC2626]' },
+        ]}
+      />
+
+      {/* Filters Bar */}
+      <FilterBar columnsClass="sm:grid-cols-2">
+        <FilterSearchInput
+          value={search}
+          onChange={(v) => {
+            setSearch(v);
+            setCurrentPage(1);
+          }}
+          placeholder="Search weighbridge ID, code, name, location..."
+        />
+        <SearchableSelect
+          value={statusFilter}
+          onChange={(v) => {
+            setStatusFilter(v);
+            setCurrentPage(1);
+          }}
+          options={STATUS_OPTIONS}
+          allLabel="All statuses"
+          placeholder="Filter by status"
+          searchable={false}
+        />
+      </FilterBar>
+
+      {/* Table */}
+      <DataTable
+        className="hidden md:block"
+        minWidth={780}
+        rows={paginated}
+        rowKey={(item) => item.id}
+        emptyMessage="No weighbridges match the selected filters."
+        columns={[
+          { key: 'id', header: 'ID', width: '12%', variant: 'id' },
+          { key: 'code', header: 'Code', width: '13%', variant: 'code' },
+          { key: 'name', header: 'Weighbridge Name', width: '24%' },
+          { key: 'location', header: 'Location', width: '23%', variant: 'muted' },
+          { key: 'capacity', header: 'Capacity', width: '13%', variant: 'mono', value: (r) => `${Number(r.capacityKg).toLocaleString()} KG` },
+          { key: 'status', header: 'Status', width: '15%', render: (item) => (
+            <ActiveStatusCell
+              active={item.active}
+              onRequestToggle={(nextVal) => setPendingToggle({ item, nextVal })}
+              label={`Toggle status for ${item.name}`}
+            />
+          ) },
+        ]}
+      />
+
+      {/* Mobile Card List */}
+      <div className="md:hidden space-y-2.5">
+        {paginated.map((item) => (
+          <div key={item.id} className="uws-card rounded-none p-3.5 space-y-2 text-body-sm">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono font-bold text-primary dark:text-primary-tint">
+                {item.id}
+              </span>
+              <span
+                className={`font-mono text-[11px] font-bold uppercase ${
+                  item.active ? 'text-[#16A34A]' : 'text-[#DC2626]'
+                }`}
+              >
+                {item.active ? 'ACTIVE' : 'INACTIVE'}
+              </span>
+            </div>
+            <div className="font-medium text-ink-primary">{item.name}</div>
+            <div className="text-[12px] text-ink-secondary font-mono">
+              {item.code} · {item.location} · {Number(item.capacityKg).toLocaleString()} KG
+            </div>
+            <div className="flex items-center justify-end pt-2 border-t border-border-subtle">
+              <PillSwitch
+                checked={item.active}
+                onChange={(val) => setPendingToggle({ item, nextVal: val })}
+                label={`Toggle status for ${item.name}`}
+              />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {filtered.length > 0 && (
+        <Pagination
+          totalItems={filtered.length}
+          currentPage={currentPage}
+          pageSize={pageSize}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setCurrentPage(1);
+          }}
+        />
+      )}
+
+      <ConfirmModal
+        open={Boolean(pendingToggle)}
+        onClose={() => setPendingToggle(null)}
+        onConfirm={handleConfirmToggle}
+        icon="scale"
+        variant="primary"
+        title={
+          pendingToggle
+            ? `${pendingToggle.nextVal ? 'Activate' : 'Deactivate'} ${pendingToggle.item.name}?`
+            : ''
+        }
+        description={
+          pendingToggle
+            ? `${pendingToggle.item.code} will be marked as ${pendingToggle.nextVal ? 'Active' : 'Inactive'}.`
+            : ''
+        }
+      />
+    </div>
+  );
+}

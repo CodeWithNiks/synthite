@@ -1,0 +1,540 @@
+@import '@fontsource/red-hat-display/600.css';
+@import '@fontsource/red-hat-display/700.css';
+@import '@fontsource/commissioner/400.css';
+@import '@fontsource/commissioner/500.css';
+@import '@fontsource/commissioner/600.css';
+@import '@fontsource/spline-sans-mono/400.css';
+@import '@fontsource/spline-sans-mono/500.css';
+@import 'material-symbols/outlined.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    background-color: #eff4fb;
+    color: #0f172a;
+    font-family: 'Commissioner', system-ui, sans-serif;
+  }
+
+  /* Enforce tabular-nums on all monospace elements */
+  .font-mono,
+  code,
+  kbd,
+  pre {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Slim Royal Navy Scrollbar */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #0f3d7a transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: #0f3d7a;
+    border-radius: 0px;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: #1d4ed8;
+  }
+
+  /* Dark Mode Global Surface & Ink Overrides */
+  html.dark body {
+    background-color: #070e1a;
+    color: #f8fafc;
+  }
+
+  html.dark .bg-surface {
+    background-color: #070e1a !important;
+  }
+
+  html.dark .bg-surface-bright {
+    background-color: #0f172a !important;
+  }
+
+  html.dark .bg-surface-low,
+  html.dark .bg-surface-low\/60,
+  html.dark .bg-surface\/60,
+  html.dark .bg-surface\/70 {
+    background-color: #1e293b !important;
+  }
+
+  html.dark .bg-surface-medium {
+    background-color: #334155 !important;
+  }
+
+  html.dark .text-ink-primary {
+    color: #f8fafc !important;
+  }
+
+  html.dark .text-ink-secondary {
+    color: #94a3b8 !important;
+  }
+
+  html.dark .border-border-subtle {
+    border-color: #334155 !important;
+  }
+
+  html.dark .border-border-strong {
+    border-color: #475569 !important;
+  }
+
+  html.dark .border-ink-primary {
+    border-color: #ffffff !important;
+  }
+
+  html.dark .divide-border-subtle > :not([hidden]) ~ :not([hidden]) {
+    border-color: #1e293b !important;
+  }
+
+  html.dark .uws-card {
+    background-color: #0f172a !important;
+    border-color: #334155 !important;
+  }
+
+  html.dark .uws-input {
+    background-color: #0f172a !important;
+    border-color: #334155 !important;
+    color: #f8fafc !important;
+  }
+
+  html.dark .uws-btn-secondary {
+    background-color: #1e293b !important;
+    border-color: #334155 !important;
+    color: #f8fafc !important;
+  }
+
+  html.dark .uws-btn-secondary:hover {
+    background-color: #334155 !important;
+  }
+
+  html.dark .bg-secondary-container {
+    background-color: #1e3a8a !important;
+    color: #dbeafe !important;
+  }
+
+  html.dark .bg-secondary-container\/40 {
+    background-color: #172554 !important;
+    color: #dbeafe !important;
+  }
+
+  html.dark .border-primary\/25,
+  html.dark .border-primary\/30 {
+    border-color: #3b82f6 !important;
+  }
+
+  html.dark .text-secondary-container-foreground {
+    color: #dbeafe !important;
+  }
+
+  html.dark .text-primary {
+    color: #93c5fd !important;
+  }
+
+  html.dark .text-primary-container {
+    color: #60a5fa !important;
+  }
+
+  html.dark .text-tertiary {
+    color: #2dd4bf !important;
+  }
+
+  html.dark .text-ink-secondary\/60,
+  html.dark .text-ink-secondary\/70,
+  html.dark input::placeholder {
+    color: #94a3b8 !important;
+    opacity: 1 !important;
+  }
+
+  html.dark .hover\:bg-secondary-container:hover {
+    background-color: #1e3a8a !important;
+    color: #ffffff !important;
+  }
+
+  html.dark .hover\:bg-secondary-container\/25:hover {
+    background-color: rgba(30, 58, 138, 0.35) !important;
+  }
+
+  html.dark .bay-calendar-grid > :not([hidden]) ~ :not([hidden]) {
+    border-color: #ffffff !important;
+  }
+
+  html.dark .bay-calendar-time-axis {
+    border-color: #ffffff !important;
+  }
+
+  button:focus,
+  button:focus-visible,
+  a:focus,
+  a:focus-visible {
+    outline: none !important;
+    --tw-ring-shadow: 0 0 #0000 !important;
+  }
+
+  html.dark .hover\:bg-tertiary-container:hover {
+    background-color: #115e59 !important;
+    color: #ffffff !important;
+  }
+
+  html.dark .hover\:bg-surface-low:hover,
+  html.dark .hover\:bg-surface-low\/60:hover,
+  html.dark .hover\:bg-surface-low\/70:hover,
+  html.dark .hover\:bg-surface:hover,
+  html.dark .hover\:bg-surface\/70:hover,
+  html.dark .hover\:bg-surface-medium:hover,
+  html.dark .hover\:bg-surface-bright\/90:hover {
+    background-color: #1e293b !important;
+  }
+}
+
+@layer components {
+  .material-symbols-outlined {
+    font-family: 'Material Symbols Outlined';
+    font-weight: normal;
+    font-style: normal;
+    font-size: 20px;
+    line-height: 1;
+    letter-spacing: normal;
+    text-transform: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    word-wrap: normal;
+    direction: ltr;
+    -webkit-font-smoothing: antialiased;
+    font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    user-select: none;
+  }
+
+  .uws-card {
+    @apply bg-surface-bright border border-border-subtle rounded;
+  }
+
+  .uws-input {
+    @apply w-full bg-surface-bright border border-border-subtle rounded px-3 py-2 text-body-md text-ink-primary placeholder:text-ink-secondary/60 transition-colors duration-state ease-state focus:outline-none;
+  }
+
+  .uws-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 bg-primary hover:bg-[#164A8E] text-primary-foreground font-semibold text-body-sm h-9 px-4 py-0 whitespace-nowrap rounded transition-colors duration-state ease-state focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .uws-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 bg-surface-bright hover:bg-surface-low border border-border-subtle text-ink-primary font-semibold text-body-sm h-9 px-4 py-0 whitespace-nowrap rounded transition-colors duration-state ease-state focus:outline-none;
+  }
+
+  /* Status pills / badges — one size across the whole app (24px tall, 11px bold uppercase).
+     Use <StatusBadge> (components/common/StatusBadge.jsx) or add .uws-pill to a span. */
+  .uws-pill {
+    @apply inline-flex items-center justify-center gap-1 h-6 px-2 py-0 rounded-none border border-transparent text-[11px] leading-none font-bold uppercase tracking-wide whitespace-nowrap shrink-0 align-middle;
+  }
+
+  /* Clickable KPI / status cards — the selected stroke is a box-shadow on a class, so the
+     global focus reset (which clears Tailwind rings) can never hide it. */
+  .uws-kpi-card {
+    --kpi-gap: #ffffff;
+    transition: transform 150ms ease, box-shadow 150ms ease;
+  }
+  html.dark .uws-kpi-card { --kpi-gap: #070e1a; }
+  .uws-kpi-card:hover { transform: translateY(-2px); }
+  .uws-kpi-card:hover:not(.is-selected) {
+    box-shadow: 0 0 0 2px var(--kpi-gap), 0 0 0 4px color-mix(in srgb, var(--kpi-stroke) 45%, transparent) !important;
+  }
+  .uws-kpi-card.is-selected,
+  .uws-kpi-card.is-selected:hover,
+  .uws-kpi-card.is-selected:focus,
+  .uws-kpi-card.is-selected:focus-visible {
+    box-shadow: 0 0 0 2px var(--kpi-gap), 0 0 0 4px var(--kpi-stroke) !important;
+  }
+
+  /* Close (×) buttons — perfect circle; on hover a plain frosted-glass circle, nothing else.
+     Use on dark headers; add .uws-close-btn-light on light surfaces. */
+  .uws-close-btn {
+    @apply h-8 w-8 rounded-full inline-flex items-center justify-center shrink-0 leading-none focus:outline-none;
+    transition: background-color 200ms ease;
+  }
+  .uws-close-btn:hover,
+  .uws-close-btn:focus-visible {
+    background-color: rgba(255, 255, 255, 0.14);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+  .uws-close-btn-light:hover,
+  .uws-close-btn-light:focus-visible {
+    background-color: rgba(15, 23, 42, 0.07);
+  }
+  html.dark .uws-close-btn-light:hover,
+  html.dark .uws-close-btn-light:focus-visible {
+    background-color: rgba(255, 255, 255, 0.12);
+  }
+}
+
+@keyframes surfaceEnter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-surface-enter {
+  animation: surfaceEnter 180ms cubic-bezier(0.2, 0, 0, 1) forwards;
+}
+
+@keyframes drawerEnterRight {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-drawer-enter {
+  animation: drawerEnterRight 180ms cubic-bezier(0.2, 0, 0, 1) forwards;
+}
+
+@keyframes modalSpringIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes modalSpringOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(10px) scale(0.92);
+  }
+}
+
+@keyframes modalIconPop {
+  from {
+    opacity: 0;
+    transform: scale(0) rotate(-90deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+.animate-modal-in {
+  animation: modalSpringIn 240ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.animate-modal-out {
+  animation: modalSpringOut 180ms cubic-bezier(0.3, 0, 1, 1) forwards;
+}
+
+.animate-modal-icon {
+  animation: modalIconPop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) 80ms both;
+}
+
+@media print {
+  @page {
+    size: 80mm auto;
+    margin: 4mm;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .qr-print-area,
+  .qr-print-area * {
+    visibility: visible !important;
+  }
+
+  .qr-print-area {
+    position: fixed !important;
+    top: 0 !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    width: 72mm !important;
+    padding: 8px 6px !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-family: monospace !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    text-align: center !important;
+    border: none !important;
+  }
+}
+
+/* ---- Demo fingerprint scanner ---- */
+@keyframes fpScanLine {
+  0% {
+    top: 4%;
+  }
+  50% {
+    top: 92%;
+  }
+  100% {
+    top: 4%;
+  }
+}
+
+@keyframes fpPulse {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes fpProgress {
+  from {
+    width: 0%;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+.animate-fp-scan-line {
+  animation: fpScanLine 1.6s ease-in-out infinite;
+}
+
+.animate-fp-pulse {
+  animation: fpPulse 1.2s ease-in-out infinite;
+}
+
+.animate-fp-progress {
+  animation: fpProgress 2s linear forwards;
+}
+
+/* Fingerprint scan line: sweeps top → bottom only, then restarts */
+@keyframes fpScanDown {
+  from {
+    top: 0%;
+  }
+  to {
+    top: 100%;
+  }
+}
+
+.animate-fp-scan-down {
+  animation: fpScanDown 1.4s linear infinite;
+}
+
+@keyframes profilePop {
+  from { opacity: 0; transform: translateY(-6px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.animate-profile-pop { animation: profilePop 180ms ease-out both; }
+
+/* Face ID–style fingerprint scanner */
+@keyframes fpDraw { to { stroke-dashoffset: 0; } }
+@keyframes fpTickOn { to { stroke: #2563EB; } }
+@keyframes fpTickGreen { from { stroke: #2563EB; } to { stroke: #16A34A; } }
+@keyframes fpShrinkOut { to { opacity: 0; transform: scale(0.6); } }
+@keyframes fpCardIn {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1); }
+}
+.animate-fp-card-in { animation: fpCardIn 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+@media (prefers-reduced-motion: reduce) {
+  .animate-fp-card-in { animation: none; }
+}
+@keyframes fpFadeOut { to { opacity: 0; } }
+
+/* ------------------------------------------------------------------ */
+/* Common table design: same header & row height, padding and fonts   */
+/* for every data table (add className="uws-table" to <table>).        */
+/* Selectors out-rank single utilities, so per-table px/py/text-*      */
+/* classes on th/td are normalised automatically.                      */
+/* ------------------------------------------------------------------ */
+@layer components {
+  .uws-table thead tr,
+  .uws-table thead th {
+    @apply bg-primary text-primary-foreground border-0;
+  }
+  .uws-table thead th {
+    height: 42px;
+    padding: 0 16px;
+    font-family: theme('fontFamily.mono');
+    font-size: 11px;
+    line-height: 1.2;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    vertical-align: middle;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .uws-table tbody tr {
+    @apply transition-colors duration-state ease-state;
+  }
+  /* One divider between rows (same as divide-y, so no double borders) */
+  .uws-table tbody tr + tr {
+    @apply border-t border-border-subtle;
+  }
+  .uws-table tbody tr:hover {
+    @apply bg-surface-low/70;
+  }
+  /* Fixed row height for every table: content is kept to single-line,
+     truncated blocks (max 3 short lines) so no row grows taller. */
+  .uws-table tbody td {
+    height: 60px;
+    max-height: 60px;
+    padding: 6px 16px;
+    font-size: 13px;
+    line-height: 1.3;
+    vertical-align: middle;
+    overflow: hidden;
+  }
+  .uws-table tbody td > * {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+  /* Primary line (first element) and secondary lines in a cell */
+  .uws-table tbody td > :first-child:not(span):not(img) {
+    font-size: 13px;
+    line-height: 1.3;
+  }
+  .uws-table tbody td > div:not(:first-child) {
+    font-size: 11.5px;
+    line-height: 1.25;
+  }
+  /* Empty / "no results" row */
+  .uws-table tbody td[colspan] {
+    height: auto;
+    padding: 40px 16px;
+  }
+}

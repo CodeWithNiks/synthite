@@ -1,0 +1,27 @@
+# dependencies
+node_modules/
+uws-backend/node_modules/
+
+# builds
+dist/
+build/
+
+# env
+.env
+.env.local
+.env.*.local
+
+# backend runtime output
+uws-backend/data/storage/
+uws-backend/*.log
+
+# logs / OS / editor
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# backend (not pushed for now)
+uws-backend/

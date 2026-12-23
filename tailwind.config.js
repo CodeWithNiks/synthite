@@ -1,0 +1,108 @@
+/** @type {import('tailwindcss').Config} */
+export default {
+  darkMode: 'class',
+  content: ['./index.html', './src/**/*.{js,jsx}'],
+  theme: {
+    extend: {
+      colors: {
+        primary: {
+          DEFAULT: '#0F3D7A',
+          foreground: '#FFFFFF',
+          tint: '#93C5FD',
+          container: '#1D4ED8',
+          'container-foreground': '#FFFFFF',
+        },
+        secondary: {
+          DEFAULT: '#0369A1',
+          foreground: '#FFFFFF',
+          container: '#DBEAFE',
+          'container-foreground': '#1E3A8A',
+        },
+        tertiary: {
+          DEFAULT: '#0F766E',
+          foreground: '#FFFFFF',
+          container: '#CCFBF1',
+          'container-foreground': '#115E59',
+        },
+        surface: {
+          DEFAULT: '#EFF4FB',
+          bright: '#FFFFFF',
+          low: '#E6EEF8',
+          medium: '#DCE6F4',
+          high: '#CEDCF0',
+          highest: '#C0D1EB',
+        },
+        ink: {
+          primary: '#0F172A',
+          secondary: '#334155',
+        },
+        border: {
+          subtle: '#CBD5E1',
+          strong: '#64748B',
+        },
+        status: {
+          success: '#166534',
+          'success-foreground': '#FFFFFF',
+          'success-container': '#DCFCE7',
+          'success-container-foreground': '#14532D',
+          warning: '#B45309',
+          'warning-foreground': '#FFFFFF',
+          'warning-container': '#FEF3C7',
+          'warning-container-foreground': '#78350F',
+          error: '#B91C1C',
+          'error-foreground': '#FFFFFF',
+          'error-container': '#FEE2E2',
+          'error-container-foreground': '#7F1D1D',
+        },
+      },
+      fontFamily: {
+        display: ['"Red Hat Display"', 'system-ui', 'sans-serif'],
+        sans: ['"Commissioner"', 'system-ui', 'sans-serif'],
+        mono: ['"Spline Sans Mono"', 'ui-monospace', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', fontWeight: '600', letterSpacing: '-0.5px' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', fontWeight: '600', letterSpacing: '-0.25px' }],
+        'headline-lg': ['24px', { lineHeight: '32px', fontWeight: '600', letterSpacing: '-0.25px' }],
+        'headline-md': ['18px', { lineHeight: '24px', fontWeight: '600', letterSpacing: '0px' }],
+        'title-md': ['15px', { lineHeight: '22px', fontWeight: '600', letterSpacing: '0px' }],
+        'body-md': ['14px', { lineHeight: '20px', fontWeight: '400', letterSpacing: '0px' }],
+        'body-sm': ['13px', { lineHeight: '18px', fontWeight: '400', letterSpacing: '0px' }],
+        'label-lg': ['13px', { lineHeight: '18px', fontWeight: '600', letterSpacing: '0.1px' }],
+        'label-sm': ['11px', { lineHeight: '16px', fontWeight: '600', letterSpacing: '0.3px' }],
+        'mono-md': ['13px', { lineHeight: '18px', fontWeight: '500', letterSpacing: '0px' }],
+        'mono-sm': ['11px', { lineHeight: '16px', fontWeight: '400', letterSpacing: '0px' }],
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        rail: '240px',
+        topbar: '56px',
+      },
+      maxWidth: {
+        content: '1440px',
+      },
+      borderRadius: {
+        chip: '2px',
+        DEFAULT: '4px',
+        card: '4px',
+        lg: '6px',
+        pill: '9999px',
+      },
+      transitionDuration: {
+        state: '100ms',
+        enter: '180ms',
+        exit: '120ms',
+      },
+      transitionTimingFunction: {
+        state: 'ease-out',
+        enter: 'cubic-bezier(0.2, 0, 0, 1)',
+        exit: 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+  plugins: [],
+};
