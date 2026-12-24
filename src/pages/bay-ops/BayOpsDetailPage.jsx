@@ -14,6 +14,7 @@ import { useDrawerState } from '../../hooks/useDrawerState';
 import { INSIDE_COMPANIES, getInvoiceNumber, getInvoicePoNumber } from '../../models/vehicleRegistrationModel';
 import { bayOpsHistoryService } from '../../services/bayOpsHistoryService';
 import { bayOperatorHistoryService } from '../../services/bayOperatorHistoryService';
+import { RejectProductModal } from '../../components/bay-operator/RejectProductModal';
 import { WeighmentSections } from '../../components/bay-operator/WeighmentSections';
 import { vehicleRegistrationService } from '../../services/vehicleRegistrationService';
 import { formatQuantityKg } from '../../utils/quantity';
@@ -98,7 +99,7 @@ export function BayOpsDetailPage({ session }) {
     return key in collapsedInvoices ? collapsedInvoices[key] : idx !== 0;
   };
 
-  const handleConfirm = () => {
+  const handleConfirm = (reason = '') => {
     if (!record || !isBayIn) return;
     const rejected = confirmAction === 'reject';
     const nowIso = new Date().toISOString();
@@ -106,7 +107,7 @@ export function BayOpsDetailPage({ session }) {
       bayStatus: 'BAY OUT',
       bayOutAt: nowIso,
       productRejected: rejected,
-      rejectionReason: rejected ? 'Material rejected at bay by operator' : '',
+      rejectionReason: rejected ? reason : '',
       bayOutBy: session?.operatorName || 'Bay Operator',
     });
     if (registration) {
@@ -114,6 +115,7 @@ export function BayOpsDetailPage({ session }) {
         status: 'BAY OUT',
         bayOutTime: nowIso.slice(11, 16),
         productRejected: rejected,
+        productRejectionReason: rejected ? reason : '',
       });
     }
     setConfirmAction(null);
@@ -122,7 +124,7 @@ export function BayOpsDetailPage({ session }) {
       variant: rejected ? 'error' : 'success',
       title: rejected ? 'Material Rejected' : 'Bay Out Confirmed',
       message: rejected
-        ? `Material of ${record.vehicleNumber} rejected; vehicle marked BAY OUT.`
+        ? `Material of ${record.vehicleNumber} rejected (${reason}); vehicle marked BAY OUT.`
         : `${record.vehicleNumber} marked BAY OUT.`,
     });
   };
@@ -521,7 +523,7 @@ export function BayOpsDetailPage({ session }) {
       <ConfirmModal
         open={confirmAction === 'bayOut'}
         onClose={() => setConfirmAction(null)}
-        onConfirm={handleConfirm}
+        onConfirm={() => handleConfirm()}
         icon="logout"
         variant="primary"
         title="Confirm Bay Out?"
@@ -529,19 +531,11 @@ export function BayOpsDetailPage({ session }) {
         confirmLabel="Confirm Bay Out"
       />
 
-      <ConfirmModal
-        open={confirmAction === 'reject'}
+      <RejectProductModal
+        isOpen={confirmAction === 'reject'}
+        vehicleNumber={record?.vehicleNumber}
         onClose={() => setConfirmAction(null)}
-        onConfirm={handleConfirm}
-        icon="block"
-        variant="danger"
-        title="Reject Material?"
-        description={
-          record
-            ? `Reject the material of ${record.vehicleNumber} (${record.txnNumber})? The vehicle will be marked BAY OUT.`
-            : ''
-        }
-        confirmLabel="Reject Material"
+        onConfirm={(reason) => handleConfirm(reason)}
       />
     </div>
   );
