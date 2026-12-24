@@ -11,7 +11,7 @@ export function WeighbridgeRecordsPage({ session }) {
     <div className="min-h-screen bg-surface text-ink-primary flex flex-col">
       <Navbar session={session} />
 
-      <main className="flex-1 p-4 lg:p-5 flex flex-col">
+      <main className="flex-1 min-w-0 p-4 lg:p-5 flex flex-col">
         <div className="max-w-content w-full mx-auto flex-1 flex flex-col">
           <WeighbridgeRecordsView
             recordId={id}

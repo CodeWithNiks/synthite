@@ -121,7 +121,7 @@ export function AppShell({ session, children }) {
         </header>
 
         {/* Fluid 12-column Content Area (1440px max width) */}
-        <main className="flex-1 p-4 lg:p-6 pb-20 lg:pb-6">
+        <main className="flex-1 min-w-0 p-4 lg:p-6 pb-20 lg:pb-6">
           <div className="max-w-content mx-auto grid grid-cols-12 gap-4 lg:gap-6">
             {children}
           </div>

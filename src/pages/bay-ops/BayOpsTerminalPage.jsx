@@ -1,57 +1,69 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ConfirmModal } from '../../components/common/ConfirmModal';
+import { CustomDatePicker } from '../../components/common/CustomDatePicker';
+import { useFingerprint } from '../../components/common/FingerprintScanner';
 import { Icon } from '../../components/common/Icon';
 import { Navbar } from '../../components/common/Navbar';
-import { PoNumberBadge } from '../../components/common/PoNumberBadge';
-import { QrScannerViewport } from '../../components/common/QrScannerViewport';
+import { InvoiceNumberBadge, PoNumberBadge } from '../../components/common/PoNumberBadge';
 import { SearchableSelect } from '../../components/common/SearchableSelect';
 import { useToast } from '../../components/common/Toast';
 import { OperatorNavDrawer } from '../../drawers/common/OperatorNavDrawer';
 import { useDrawerState } from '../../hooks/useDrawerState';
-import { BAY_MASTER } from '../../models/vehicleRegistrationModel';
+import { getBayDisplay, getSessionBayId, isSameBay } from '../../utils/bayDisplay';
+import { BAY_MASTER, getInvoiceNumber, getInvoicePoNumber } from '../../models/vehicleRegistrationModel';
 import { bayOpsHistoryService } from '../../services/bayOpsHistoryService';
 import { vehicleRegistrationService } from '../../services/vehicleRegistrationService';
 import { BAY_OPS_NAV } from './bayOpsNav';
+import { formatQuantityKg } from '../../utils/quantity';
 
-const BAY_REJECT_REASONS = [
-  { value: 'Wrong bay allotment', label: 'Wrong bay allotment' },
-  { value: 'Bay currently occupied / full', label: 'Bay currently occupied / full' },
-  { value: 'Weighment pending before Bay In', label: 'Weighment pending before Bay In' },
-  { value: 'Documentation / PO mismatch', label: 'Documentation / PO mismatch' },
-  { value: 'Safety / PPE non-compliance', label: 'Safety / PPE non-compliance' },
-  { value: 'Others', label: 'Others' },
+// Special micro-weighment vehicles are verified by the Bay QR Scanner; checking one in here needs an override.
+const MANUAL_ENTRY_OVERRIDE_REASONS = [
+  'QR slip damaged / unreadable',
+  'Driver lost the QR slip',
+  'QR scanner not working',
+  'System / network issue',
+  'Others',
 ];
+
 
 export function BayOpsTerminalPage({ session }) {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const [isDrawerOpen, setIsDrawerOpen] = useDrawerState();
 
-  const assignedBayId = session?.assignedBayId || 'BAY-01';
+  const assignedBayId = getSessionBayId(session) || 'BAY-01';
+  const assignedBay = getBayDisplay(assignedBayId);
   const assignedBayObj = BAY_MASTER.find((b) => b.value === assignedBayId) || BAY_MASTER[0];
 
-  const [entryMode, setEntryMode] = useState('VEHICLE_NUMBER'); // 'VEHICLE_NUMBER' | 'QR'
+  // QR slips are scanned by the Bay QR Scanner role; the bay operator finds vehicles by search.
+  const entryMode = 'VEHICLE_NUMBER';
   const [selectedVehicleId, setSelectedVehicleId] = useState('');
-  const [isQrScanning, setIsQrScanning] = useState(false);
-  const [qrDetected, setQrDetected] = useState('');
   const [confirmBayInOpen, setConfirmBayInOpen] = useState(false);
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
-  const [rejectReason, setRejectReason] = useState('');
-  const [rejectOther, setRejectOther] = useState('');
   const [refreshTick, setRefreshTick] = useState(0);
+  const { verifyFingerprint } = useFingerprint();
+  const [manualOverride, setManualOverride] = useState({ active: false, reason: '', other: '' });
 
   const vehicles = useMemo(
     () => vehicleRegistrationService.getAll(session?.plantId),
     [session?.plantId, refreshTick]
   );
 
-  // Vehicles eligible or allotted to this Bay (or all normal vehicles so wrong-bay can be flagged)
+  // Only vehicles allotted to this operator's bay (no un-allotted or other-bay vehicles)
+  // Optional allotment-date filter for the vehicle lookup (empty = all dates).
+  const [lookupDate, setLookupDate] = useState('');
+
   const vehicleOptions = useMemo(() => {
     return vehicles
-      .filter((v) => v.transactionType === 'normal')
+      .filter(
+        (v) =>
+          v.transactionType === 'normal' &&
+          isSameBay(v.allotment?.bayId, assignedBayId) &&
+          (!lookupDate || v.allotment?.date === lookupDate)
+      )
       .map((v) => {
-        const bayTag = v.allotment?.bayId ? ` · ${v.allotment.bayId}` : ' · No Bay';
+        const bayTag = ` · ${v.allotment.bayId}`;
         const microTag = v.allotment?.specialWeighment ? ' · Special Micro' : '';
         return {
           value: v.id,
@@ -59,7 +71,7 @@ export function BayOpsTerminalPage({ session }) {
           searchText: `${v.vehicleNumber} ${v.txnNumber} ${v.allotment?.bayId || ''} ${v.driverName || ''}`,
         };
       });
-  }, [vehicles]);
+  }, [vehicles, assignedBayId, lookupDate]);
 
   const activeRecord = useMemo(
     () => vehicles.find((v) => v.id === selectedVehicleId) || null,
@@ -71,41 +83,34 @@ export function BayOpsTerminalPage({ session }) {
     activeRecord?.entryReason !== 'loading' && activeRecord?.allotment?.specialWeighment
   );
 
-  const bayMatchOk = !activeRecord?.allotment?.bayId || activeRecord.allotment.bayId === assignedBayId;
+  // Manual vehicle search for a special micro-weighment vehicle → override with reason.
+  const needsQrOverride = isSpecialMicro;
+  const overrideReason =
+    manualOverride.reason === 'Others' ? manualOverride.other.trim() : manualOverride.reason;
+  const overrideOk = !needsQrOverride || (manualOverride.active && Boolean(overrideReason));
+
+  useEffect(() => {
+    setManualOverride({ active: false, reason: '', other: '' });
+  }, [selectedVehicleId]);
+
+  const handleStartOverride = async () => {
+    await verifyFingerprint({
+      title: 'Override Authorization',
+      message: 'Scan fingerprint to check in a special micro-weighment vehicle without QR',
+    });
+    setManualOverride({ active: true, reason: '', other: '' });
+  };
+
+  const bayMatchOk = !activeRecord?.allotment?.bayId || isSameBay(activeRecord.allotment.bayId, assignedBayId);
   const statusBlocked =
     !activeRecord ||
     activeRecord.status === 'REJECTED' ||
     activeRecord.status === 'COMPLETED' ||
     activeRecord.status === 'AWAITING ALLOTMENT' ||
     activeRecord.status === 'SLOT OVERDUE';
-  const canBayIn = Boolean(activeRecord && bayMatchOk && !statusBlocked);
-
-  const handleScanQr = () => {
-    setIsQrScanning(true);
-    setTimeout(() => {
-      const bayMatches = vehicles.filter(
-        (v) => v.transactionType === 'normal' && v.allotment?.bayId === assignedBayId
-      );
-      const pool = bayMatches.length > 0 ? bayMatches : vehicles.filter((v) => v.transactionType === 'normal');
-      const picked = pool[Math.floor(Math.random() * pool.length)];
-      setIsQrScanning(false);
-      if (!picked) {
-        showToast({
-          variant: 'warning',
-          title: 'No Vehicle Found',
-          message: 'No matching QR vehicle found.',
-        });
-        return;
-      }
-      setSelectedVehicleId(picked.id);
-      setQrDetected(`UWS-QR-${picked.txnNumber?.replace('SYN-', '')}-${assignedBayId}`);
-      showToast({
-        variant: 'success',
-        title: 'QR Scanned',
-        message: `Detected ${picked.vehicleNumber} (${picked.txnNumber}).`,
-      });
-    }, 900);
-  };
+  // The override is offered only once both checks above (bay + status) pass.
+  const showOverride = needsQrOverride && bayMatchOk && !statusBlocked;
+  const canBayIn = Boolean(activeRecord && bayMatchOk && !statusBlocked && overrideOk);
 
   const handleConfirmBayIn = () => {
     if (!activeRecord) return;
@@ -126,11 +131,13 @@ export function BayOpsTerminalPage({ session }) {
       operationType: activeRecord.entryReason || 'unloading',
       specialMicroWeighment: isSpecialMicro,
       entryMethod: entryMode,
+      manualOverrideReason: needsQrOverride ? overrideReason : '',
       bayStatus: 'BAY IN',
       operatorName: session?.operatorName || 'Bay Operator',
       driverName: activeRecord.driverName,
       driverPhone: activeRecord.driverPhone,
-      poNumber: activeInvoice?.poNumber || activeInvoice?.ocrPoNumber || '—',
+      poNumber: getInvoicePoNumber(activeInvoice) || '—',
+      invoiceNumber: getInvoiceNumber(activeInvoice) || '—',
       materialName: activeInvoice?.materialName || '—',
     });
 
@@ -140,29 +147,17 @@ export function BayOpsTerminalPage({ session }) {
       message: `${activeRecord.vehicleNumber} checked into ${assignedBayId} at ${nowTime}.`,
     });
     setSelectedVehicleId('');
-    setQrDetected('');
     setRefreshTick((t) => t + 1);
   };
 
   const handleConfirmReject = () => {
     if (!activeRecord) return;
-    if (!rejectReason) {
-      showToast({
-        variant: 'warning',
-        title: 'Reason Required',
-        message: 'Select a rejection reason.',
-      });
-      return;
-    }
-    if (rejectReason === 'Others' && !rejectOther.trim()) {
-      showToast({
-        variant: 'warning',
-        title: 'Other Reason Required',
-        message: 'Enter the custom rejection reason.',
-      });
-      return;
-    }
-    const finalReason = rejectReason === 'Others' ? rejectOther.trim() : rejectReason;
+    // Direct reject: no reason to type — it is filled in from the checks.
+    const finalReason = !bayMatchOk
+      ? `Wrong bay: allotted to ${activeRecord.allotment?.bayId}, reported at ${assignedBayId}`
+      : statusBlocked
+        ? `Not eligible for Bay In (status: ${activeRecord.status})`
+        : 'Rejected at bay by operator';
     setRejectModalOpen(false);
 
     bayOpsHistoryService.addEntry({
@@ -179,7 +174,8 @@ export function BayOpsTerminalPage({ session }) {
       operatorName: session?.operatorName || 'Bay Operator',
       driverName: activeRecord.driverName,
       driverPhone: activeRecord.driverPhone,
-      poNumber: activeInvoice?.poNumber || activeInvoice?.ocrPoNumber || '—',
+      poNumber: getInvoicePoNumber(activeInvoice) || '—',
+      invoiceNumber: getInvoiceNumber(activeInvoice) || '—',
       materialName: activeInvoice?.materialName || '—',
     });
 
@@ -188,10 +184,7 @@ export function BayOpsTerminalPage({ session }) {
       title: 'Bay Entry Rejected',
       message: `${activeRecord.vehicleNumber} rejected: ${finalReason}`,
     });
-    setRejectReason('');
-    setRejectOther('');
     setSelectedVehicleId('');
-    setQrDetected('');
     setRefreshTick((t) => t + 1);
   };
 
@@ -210,7 +203,7 @@ export function BayOpsTerminalPage({ session }) {
           onToggleDrawer={() => setIsDrawerOpen((v) => !v)}
         />
 
-        <main className="flex-1 overflow-y-auto p-4 lg:p-6">
+        <main className="flex-1 min-w-0 overflow-y-auto p-4 lg:p-6">
           <div className="max-w-content mx-auto space-y-4">
             {/* Header */}
             <div className="uws-card rounded-none p-4 flex flex-wrap items-center justify-between gap-3">
@@ -224,8 +217,12 @@ export function BayOpsTerminalPage({ session }) {
                       {assignedBayId}
                     </span>
                   </div>
-                  <div className="font-mono text-mono-sm text-ink-secondary mt-0.5">
-                    ASSIGNED BAY: {assignedBayObj?.label || assignedBayId} · NO OCR
+                  <div className="mt-1 flex items-center gap-1.5 text-body-sm min-w-0">
+                    <Icon name="warehouse" size={16} className="text-primary dark:text-primary-tint shrink-0" />
+                    <span className="font-semibold text-ink-primary truncate">{assignedBay?.name || assignedBayId}</span>
+                    {assignedBay?.zone && (
+                      <span className="text-ink-secondary truncate">· {assignedBay.zone}</span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -243,7 +240,7 @@ export function BayOpsTerminalPage({ session }) {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-              {/* LEFT: Vehicle Number Lookup OR QR Scan (NO OCR) */}
+              {/* LEFT: Vehicle Number Lookup (QR slips are scanned by the Bay QR Scanner) */}
               <section className="lg:col-span-5 uws-card rounded-none p-4 space-y-4">
                 <div className="flex items-center justify-between gap-2 border-b border-border-subtle pb-3">
                   <div className="flex items-center gap-2">
@@ -254,70 +251,33 @@ export function BayOpsTerminalPage({ session }) {
                   </div>
                 </div>
 
-                {/* Mode Switch: Vehicle Number | QR */}
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setEntryMode('VEHICLE_NUMBER')}
-                    className={`h-9 px-3 rounded-none text-body-sm font-semibold inline-flex items-center justify-center gap-1.5 border transition-colors ${
-                      entryMode === 'VEHICLE_NUMBER'
-                        ? 'bg-primary text-primary-foreground border-primary'
-                        : 'bg-surface-bright text-ink-primary border-border-subtle hover:bg-surface-low'
-                    }`}
-                  >
-                    <Icon name="directions_car" size={16} />
-                    Vehicle Number
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setEntryMode('QR')}
-                    className={`h-9 px-3 rounded-none text-body-sm font-semibold inline-flex items-center justify-center gap-1.5 border transition-colors ${
-                      entryMode === 'QR'
-                        ? 'bg-primary text-primary-foreground border-primary'
-                        : 'bg-surface-bright text-ink-primary border-border-subtle hover:bg-surface-low'
-                    }`}
-                  >
-                    <Icon name="qr_code_scanner" size={16} />
-                    Scan QR
-                  </button>
-                </div>
-
-                {entryMode === 'VEHICLE_NUMBER' ? (
                   <div className="space-y-3">
+                    <div>
+                      <label className="block text-label-sm uppercase font-bold text-ink-secondary mb-1.5">
+                        Allotment Date
+                      </label>
+                      <CustomDatePicker
+                        value={lookupDate}
+                        onChange={(v) => {
+                          setLookupDate(v || '');
+                          setSelectedVehicleId('');
+                        }}
+                        placeholder="All dates"
+                      />
+                    </div>
                     <div>
                       <label className="block text-label-sm uppercase font-bold text-ink-secondary mb-1.5">
                         Select Vehicle Number
                       </label>
                       <SearchableSelect
                         value={selectedVehicleId}
-                        onChange={(val) => {
-                          setSelectedVehicleId(val || '');
-                          setQrDetected('');
-                        }}
+                        onChange={(val) => setSelectedVehicleId(val || '')}
                         options={vehicleOptions}
                         placeholder="Search by vehicle number or Visit ID..."
                         searchPlaceholder="Type vehicle number..."
                       />
                     </div>
                   </div>
-                ) : (
-                  <div className="space-y-3">
-                    <QrScannerViewport
-                      isScanning={isQrScanning}
-                      qrText={qrDetected}
-                      idleLabel="Ready to scan vehicle QR slip"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleScanQr}
-                      disabled={isQrScanning}
-                      className="w-full uws-btn-primary rounded-none h-9 text-body-sm"
-                    >
-                      <Icon name="qr_code_scanner" size={17} />
-                      {isQrScanning ? 'Scanning QR...' : 'Scan Vehicle QR'}
-                    </button>
-                  </div>
-                )}
               </section>
 
               {/* RIGHT: Vehicle & Bay Eligibility + Bay In / Reject */}
@@ -338,7 +298,7 @@ export function BayOpsTerminalPage({ session }) {
 
                 {!activeRecord ? (
                   <div className="py-12 text-center text-ink-secondary text-body-sm">
-                    Select a vehicle number or scan a QR slip on the left to verify bay allotment and perform Bay In.
+                    Search and select a vehicle number on the left to verify bay allotment and perform Bay In.
                   </div>
                 ) : (
                   <div className="space-y-4">
@@ -374,66 +334,123 @@ export function BayOpsTerminalPage({ session }) {
                       </div>
                     </div>
 
+                    {/* Special micro-weighment + manual-entry override (one attached card) */}
                     {isSpecialMicro && (
-                      <div className="p-3 border flex items-center gap-2 text-body-sm font-bold bg-[#7C3AED] text-white border-[#7C3AED]">
-                        <Icon name="sensors" size={18} />
-                        <span>Special Microweighment Required at Bay</span>
+                      <div className="border border-[#7C3AED]">
+                        <div className="px-3 h-11 flex items-center gap-2 bg-[#7C3AED] text-white text-body-sm font-bold">
+                          <Icon name="sensors" size={18} />
+                          <span className="flex-1">Special Microweighment Required at Bay</span>
+                          {showOverride && manualOverride.active && overrideReason && (
+                            <span className="uws-pill bg-white text-[#7C3AED]">Override Ready</span>
+                          )}
+                        </div>
+                        {showOverride && (
+                        <div className="p-3.5 bg-surface-bright space-y-3">
+                          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                            <div className="flex items-start gap-2.5 flex-1 min-w-0">
+                              <div className="w-9 h-9 shrink-0 bg-[#EA580C] text-white flex items-center justify-center">
+                                <Icon name="qr_code_scanner" size={18} />
+                              </div>
+                              <div className="min-w-0">
+                                <div className="text-label-sm uppercase font-bold text-ink-primary">QR verification required</div>
+                                <div className="text-body-sm text-ink-secondary">
+                                  Verified by the Bay QR Scanner. Override with fingerprint to check in by vehicle search.
+                                </div>
+                              </div>
+                            </div>
+                            {manualOverride.active ? (
+                              <button
+                                type="button"
+                                onClick={() => setManualOverride({ active: false, reason: '', other: '' })}
+                                className="uws-btn-secondary rounded-none h-9 px-4 text-body-sm shrink-0"
+                              >
+                                <Icon name="undo" size={16} />
+                                Cancel Override
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={handleStartOverride}
+                                className="h-9 px-4 shrink-0 rounded-none bg-[#EA580C] hover:bg-[#C2410C] text-white font-semibold text-body-sm inline-flex items-center justify-center gap-1.5 transition-colors"
+                              >
+                                <Icon name="fingerprint" size={16} />
+                                Override
+                              </button>
+                            )}
+                          </div>
+
+                          {manualOverride.active && (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-border-subtle">
+                              <div className={manualOverride.reason === 'Others' ? '' : 'sm:col-span-2'}>
+                                <label className="block text-label-sm uppercase font-bold text-ink-secondary mb-1.5">
+                                  Reason for Manual Entry <span className="text-status-error">*</span>
+                                </label>
+                                <SearchableSelect
+                                  value={manualOverride.reason}
+                                  onChange={(val) => setManualOverride((o) => ({ ...o, reason: val || '' }))}
+                                  options={MANUAL_ENTRY_OVERRIDE_REASONS.map((r) => ({ value: r, label: r }))}
+                                  placeholder="Select reason..."
+                                />
+                              </div>
+                              {manualOverride.reason === 'Others' && (
+                                <div>
+                                  <label className="block text-label-sm uppercase font-bold text-ink-secondary mb-1.5">
+                                    Specify Reason <span className="text-status-error">*</span>
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={manualOverride.other}
+                                    onChange={(e) => setManualOverride((o) => ({ ...o, other: e.target.value }))}
+                                    placeholder="Enter reason..."
+                                    className="uws-input rounded-none h-9 text-body-sm"
+                                  />
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                        )}
                       </div>
                     )}
 
-                    {/* Vehicle & Invoice Details */}
-                    <dl className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-body-sm p-3.5 border border-border-subtle bg-surface-low">
-                      <div>
-                        <dt className="text-[11px] uppercase font-bold text-ink-secondary">Visit ID</dt>
-                        <dd className="font-mono font-bold text-primary dark:text-primary-tint mt-0.5">
-                          {activeRecord.txnNumber}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-[11px] uppercase font-bold text-ink-secondary">Vehicle Type</dt>
-                        <dd className="text-ink-primary font-medium mt-0.5">
-                          {activeRecord.vehicleTypeLabel || activeRecord.vehicleType}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-[11px] uppercase font-bold text-ink-secondary">Operation</dt>
-                        <dd className="capitalize font-semibold text-ink-primary mt-0.5">
-                          {activeRecord.entryReason}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-[11px] uppercase font-bold text-ink-secondary">Driver</dt>
-                        <dd className="text-ink-primary font-medium mt-0.5">
-                          {activeRecord.driverName}
-                        </dd>
-                      </div>
+                    {/* Vehicle & Invoice Details — tiles */}
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-body-sm">
+                      {[
+                        { label: 'Visit ID', value: activeRecord.txnNumber, tone: 'id' },
+                        { label: 'Vehicle Type', value: activeRecord.vehicleTypeLabel || activeRecord.vehicleType },
+                        { label: 'Operation', value: activeRecord.entryReason, capitalize: true },
+                        { label: 'Driver', value: activeRecord.driverName },
+                        { label: 'Material', value: activeInvoice?.materialName },
+                        { label: 'Quantity', value: activeInvoice ? formatQuantityKg(activeInvoice.quantity, activeInvoice.unit) : '' },
+                      ].map((item) => (
+                        <div key={item.label} className="p-3 bg-surface-low border border-border-subtle min-w-0">
+                          <div className="text-label-sm uppercase font-bold text-ink-secondary">{item.label}</div>
+                          <div
+                            className={`mt-1 truncate ${
+                              item.tone === 'id'
+                                ? 'font-mono font-bold text-primary dark:text-primary-tint'
+                                : 'font-semibold text-ink-primary'
+                            } ${item.capitalize ? 'capitalize' : ''}`}
+                            title={item.value || '—'}
+                          >
+                            {item.value || '—'}
+                          </div>
+                        </div>
+                      ))}
                       {activeInvoice && (
-                        <>
-                          <div>
-                            <dt className="text-[11px] uppercase font-bold text-ink-secondary">Invoice Number</dt>
-                            <dd className="mt-0.5">
-                              <PoNumberBadge invoice={activeInvoice} />
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="text-[11px] uppercase font-bold text-ink-secondary">Material</dt>
-                            <dd className="text-ink-primary font-medium mt-0.5">
-                              {activeInvoice.materialName || '—'}
-                            </dd>
-                          </div>
-                        </>
+                        <div className="col-span-2 sm:col-span-3 p-3 bg-surface-low border border-border-subtle flex flex-wrap items-center gap-x-4 gap-y-2">
+                          <span className="text-label-sm uppercase font-bold text-ink-secondary">Invoice / PO</span>
+                          <InvoiceNumberBadge invoice={activeInvoice} />
+                          <PoNumberBadge invoice={activeInvoice} />
+                        </div>
                       )}
-                    </dl>
+                    </div>
 
                     {/* Action Buttons */}
                     <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-border-subtle">
                       <button
                         type="button"
-                        onClick={() => {
-                          setRejectReason('');
-                          setRejectOther('');
-                          setRejectModalOpen(true);
-                        }}
+                        onClick={() => setRejectModalOpen(true)}
                         className="h-9 px-4 rounded-none bg-[#DC2626] hover:bg-[#B91C1C] text-white font-semibold text-body-sm inline-flex items-center gap-1.5"
                       >
                         <Icon name="cancel" size={17} />
@@ -482,41 +499,11 @@ export function BayOpsTerminalPage({ session }) {
         title="Reject Bay Entry?"
         description={
           activeRecord
-            ? `Reject Bay In for ${activeRecord.vehicleNumber} (${activeRecord.txnNumber})?`
+            ? `Do you want to reject Bay In for ${activeRecord.vehicleNumber} (${activeRecord.txnNumber})?`
             : ''
         }
-        confirmLabel="Confirm Reject"
-      >
-        <div className="space-y-3">
-          <div>
-            <label className="block text-label-sm uppercase font-bold text-ink-secondary mb-1.5">
-              Rejection Reason
-            </label>
-            <SearchableSelect
-              value={rejectReason}
-              onChange={(val) => setRejectReason(val || '')}
-              options={BAY_REJECT_REASONS}
-              includeAllOption={false}
-              placeholder="Select rejection reason..."
-              searchable={false}
-            />
-          </div>
-          {rejectReason === 'Others' && (
-            <div>
-              <label className="block text-label-sm uppercase font-bold text-ink-secondary mb-1.5">
-                Specify Reason
-              </label>
-              <input
-                type="text"
-                value={rejectOther}
-                onChange={(e) => setRejectOther(e.target.value)}
-                placeholder="Enter custom reason..."
-                className="uws-input rounded-none h-9 text-body-sm"
-              />
-            </div>
-          )}
-        </div>
-      </ConfirmModal>
+        confirmLabel="Reject"
+      />
     </div>
   );
 }

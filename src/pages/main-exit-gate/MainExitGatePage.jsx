@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { formatTime } from '../../utils/dateFormat';
 import { PlateValidationHint } from '../../components/common/PlateValidationHint';
+import { ConfirmModal } from '../../components/common/ConfirmModal';
+import { validateIndianPlate, VALIDATION_STATUS } from '../../utils/plateValidation';
 import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Icon } from '../../components/common/Icon';
@@ -15,7 +17,6 @@ import {
   createCroppedPlateDataUrl,
 } from '../../services/vehicleRegistrationService';
 import { useFingerprint } from '../../components/common/FingerprintScanner';
-import { QrScannerViewport } from '../../components/common/QrScannerViewport';
 
 const REJECT_REASON_OPTIONS = [
   'Missing weighment slip',
@@ -28,13 +29,17 @@ const REJECT_REASON_OPTIONS = [
 
 function evaluateExitGateStatus(record) {
   if (!record) {
-    return { ok: false, label: 'FALSE' };
+    return { ok: false, label: 'FALSE', reason: 'Vehicle number not found in plant records.' };
   }
   const blockedStatuses = ['SUSPICIOUS TRANSACTION', 'SLOT OVERDUE'];
   if (blockedStatuses.includes(record.status)) {
-    return { ok: false, label: 'FALSE' };
+    return {
+      ok: false,
+      label: 'FALSE',
+      reason: `Vehicle status is ${record.status} — not cleared for gate exit.`,
+    };
   }
-  return { ok: true, label: 'OK' };
+  return { ok: true, label: 'OK', reason: 'Cleared to exit.' };
 }
 
 export function MainExitGatePage({ session }) {
@@ -59,6 +64,7 @@ export function MainExitGatePage({ session }) {
   const [lastEntry, setLastEntry] = useState(null);
   const [confirmDecision, setConfirmDecision] = useState(null); // 'EXITED' | 'RE-ENTRY' | null
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
+  const [quickRejectOpen, setQuickRejectOpen] = useState(false); // failed checks → confirm only
   const [rejectReasonChoice, setRejectReasonChoice] = useState('');
   const [rejectOtherReason, setRejectOtherReason] = useState('');
 
@@ -100,7 +106,11 @@ export function MainExitGatePage({ session }) {
     const matched = plantVehicles.find(
       (r) => (r.vehicleNumber || '').toUpperCase() === cleaned
     );
-    const gateCheck = evaluateExitGateStatus(matched);
+    // A wrongly formatted vehicle number never clears the gate check.
+    const gateCheck =
+      validateIndianPlate(cleaned).status === VALIDATION_STATUS.VALID
+        ? evaluateExitGateStatus(matched)
+        : { ok: false, label: 'FALSE', reason: 'Vehicle number format is wrong — correct it before proceeding.' };
 
     setScanResult({
       plateNumber: cleaned,
@@ -129,7 +139,9 @@ export function MainExitGatePage({ session }) {
     setIsScanning(true);
     try {
       const ocr = await vehicleRegistrationService.runDemoPlateOcr();
-      const okPool = plantVehicles.filter((v) => evaluateExitGateStatus(v).ok);
+      const okPool = plantVehicles.filter(
+        (v) => evaluateExitGateStatus(v).ok && validateIndianPlate(v.vehicleNumber).status === VALIDATION_STATUS.VALID
+      );
       const errPool = plantVehicles.filter((v) => !evaluateExitGateStatus(v).ok);
       const shouldPass = Math.random() < 0.7;
 
@@ -271,12 +283,27 @@ export function MainExitGatePage({ session }) {
   const canConfirmReject = Boolean(resolvedRejectReason);
 
   const statusOk = Boolean(scanResult?.gateCheck?.ok);
+
+  // When the vehicle number is wrong or any check failed, rejecting only asks for
+  // confirmation and the reason is filled automatically from the failed checks.
+  // When every check is OK, the reject-reason modal is used instead.
+  const autoRejectReason = (() => {
+    if (!scanResult?.plateNumber) return '';
+    const reasons = [];
+    const plateCheck = validateIndianPlate(scanResult.plateNumber);
+    if (plateCheck.status !== VALIDATION_STATUS.VALID) {
+      reasons.push(`Invalid vehicle number format (${scanResult.plateNumber}).`);
+    }
+    if (!statusOk) reasons.push(scanResult.gateCheck?.reason || 'Gate checks failed.');
+    return reasons.join(' ');
+  })();
   const canProceed =
     ocrCompleted &&
     Boolean(scanResult?.plateNumber) &&
     (statusOk || (isOverridden && overrideReason.trim().length > 0));
 
   const handleRecordExitDecision = (decision, customReason = '') => {
+    setQuickRejectOpen(false);
     if (!ocrCompleted || !scanResult?.plateNumber) return;
     if ((decision === 'EXITED' || decision === 'RE-ENTRY') && !canProceed) return;
     setConfirmDecision(null);
@@ -350,7 +377,7 @@ export function MainExitGatePage({ session }) {
         ? `${entryRecord.plateNumber} set to RE-ENTRY.`
         : isRejected
           ? `${entryRecord.plateNumber} rejected at exit gate.`
-          : `${entryRecord.plateNumber} exited main gate.`,
+          : `${entryRecord.plateNumber} exited through gate exit.`,
     });
 
     setLastEntry(entryRecord);
@@ -361,16 +388,16 @@ export function MainExitGatePage({ session }) {
     <div className="min-h-screen lg:h-screen bg-surface text-ink-primary flex flex-col lg:overflow-hidden">
       <Navbar session={session} />
 
-      <main className="flex-1 min-h-0 flex flex-col p-3 sm:p-4 lg:p-6">
+      <main className="flex-1 min-w-0 min-h-0 flex flex-col p-3 sm:p-4 lg:p-6">
         <div className="flex-1 min-h-0 max-w-7xl w-full mx-auto flex flex-col gap-3">
           {/* Top Bar */}
           <div className="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="flex items-center gap-2 flex-wrap">
               <Icon name="logout" size={20} className="text-primary dark:text-primary-tint shrink-0" />
               <h1 className="font-display text-title-lg sm:text-headline-md text-ink-primary">
-                Main Exit Gate
+                Gate Exit
               </h1>
-              <span className="font-mono text-mono-sm font-semibold px-2.5 py-0.5 bg-primary text-primary-foreground">
+              <span className="uws-pill bg-primary text-primary-foreground font-mono">
                 {session?.terminalId || 'KAD-01-EXIT01'}
               </span>
             </div>
@@ -424,48 +451,18 @@ export function MainExitGatePage({ session }) {
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-2.5 shrink-0">
                 <div className="flex items-center gap-2">
                   <Icon
-                    name={captureMode === 'QR' ? 'qr_code_scanner' : 'photo_camera'}
+                    name="photo_camera"
                     size={19}
                     className="text-primary dark:text-primary-tint"
                   />
                   <h2 className="font-display text-title-md text-ink-primary">
-                    {captureMode === 'QR' ? 'Exit Gate QR Scanner' : 'Exit Gate Vehicle Photo'}
+                    Exit Gate Vehicle Photo
                   </h2>
                 </div>
               </div>
 
-              {/* Capture mode: Take Photo | Scan QR Code */}
-              <div className="shrink-0 grid grid-cols-2 border border-border-subtle">
-                {[
-                  { mode: 'PHOTO', icon: 'photo_camera', label: 'Take Photo' },
-                  { mode: 'QR', icon: 'qr_code_scanner', label: 'Scan QR Code' },
-                ].map((opt) => (
-                  <button
-                    key={opt.mode}
-                    type="button"
-                    onClick={() => handleChangeCaptureMode(opt.mode)}
-                    disabled={isScanning || isQrScanning}
-                    aria-pressed={captureMode === opt.mode}
-                    className={`h-9 inline-flex items-center justify-center gap-1.5 text-body-sm font-semibold transition-colors disabled:cursor-not-allowed ${
-                      captureMode === opt.mode
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-surface-bright text-ink-primary hover:bg-surface-low'
-                    }`}
-                  >
-                    <Icon name={opt.icon} size={17} />
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
 
-              {captureMode === 'QR' ? (
-                <QrScannerViewport
-                  scanning={isQrScanning}
-                  detected={qrDetected}
-                  className="aspect-[16/10] sm:aspect-[16/9] lg:aspect-auto lg:flex-1 lg:min-h-0"
-                />
-              ) : (
-                <>
+              <>
                   <div className="aspect-[16/10] sm:aspect-[16/9] lg:aspect-auto lg:flex-1 lg:min-h-0 bg-[#0F172A] flex items-center justify-center overflow-hidden border border-border-subtle">
                     {scanResult?.plateImageDataUrl ? (
                       <button
@@ -519,20 +516,8 @@ export function MainExitGatePage({ session }) {
                     )}
                   </div>
                 </>
-              )}
 
-              {captureMode === 'QR' ? (
-                <button
-                  type="button"
-                  onClick={handleQrScan}
-                  disabled={isQrScanning}
-                  className="shrink-0 w-full uws-btn-primary rounded-none text-body-sm"
-                >
-                  <Icon name={isQrScanning ? 'sync' : qrDetected ? 'refresh' : 'qr_code_scanner'} size={18} />
-                  {isQrScanning ? 'Scanning QR...' : qrDetected ? 'Rescan QR Code' : 'Scan QR Code'}
-                </button>
-              ) : (
-                <button
+                              <button
                   type="button"
                   onClick={handleCameraScan}
                   disabled={isScanning}
@@ -541,7 +526,6 @@ export function MainExitGatePage({ session }) {
                   <Icon name={isScanning ? 'sync' : ocrCompleted ? 'refresh' : 'photo_camera'} size={18} />
                   {isScanning ? 'Scanning Vehicle...' : ocrCompleted ? 'Retake Photo' : 'Take Photo'}
                 </button>
-              )}
             </section>
 
             {/* Right / Bottom: Exit Verification, Re-entry & Submit */}
@@ -740,6 +724,10 @@ export function MainExitGatePage({ session }) {
                     <button
                       type="button"
                       onClick={() => {
+                        if (autoRejectReason) {
+                          setQuickRejectOpen(true);
+                          return;
+                        }
                         setRejectReasonChoice('');
                         setRejectOtherReason('');
                         setRejectModalOpen(true);
@@ -830,6 +818,18 @@ export function MainExitGatePage({ session }) {
           </div>,
           document.body
         )}
+
+      <ConfirmModal
+        open={quickRejectOpen}
+        onClose={() => setQuickRejectOpen(false)}
+        onConfirm={() => handleRecordExitDecision('REJECTED', autoRejectReason)}
+        title="Reject Vehicle Exit?"
+        description={`Do you want to reject ${scanResult?.plateNumber || 'this vehicle'}? Reason: ${autoRejectReason}`}
+        icon="block"
+        variant="danger"
+        confirmLabel="Reject Exit"
+        cancelLabel="Cancel"
+      />
 
       {rejectModalOpen &&
         createPortal(

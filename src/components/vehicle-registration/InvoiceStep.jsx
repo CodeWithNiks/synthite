@@ -3,7 +3,6 @@ import {
   createEmptyInvoice,
   INSIDE_COMPANIES,
   MANUAL_OVERRIDE_REASONS,
-  QUANTITY_UNITS,
 } from '../../models/vehicleRegistrationModel';
 import { vehicleRegistrationService } from '../../services/vehicleRegistrationService';
 import { adminMasterDataService } from '../../services/adminMasterDataService';
@@ -51,9 +50,12 @@ export function InvoiceStep({
     const next = invoices.map((inv, i) => {
       if (i !== index) return inv;
       const merged = { ...inv, ...patch };
-      // Only the PO number comes from OCR; an override is any change to the scanned PO.
+      merged.unit = 'KG'; // quantities are always in KG
+      // PO number and invoice number come from OCR; an override is any change to either.
       if (merged.ocrProcessed && merged.ocrData) {
-        merged.isManualEdit = (merged.poNumber || '') !== (merged.ocrData.poNumber || '');
+        merged.isManualEdit =
+          (merged.poNumber || '') !== (merged.ocrData.poNumber || '') ||
+          (merged.invoiceNumber || '') !== (merged.ocrData.invoiceNumber || '');
       }
       return merged;
     });
@@ -66,13 +68,14 @@ export function InvoiceStep({
       const result = await vehicleRegistrationService.runDemoInvoiceOcr(entryReason);
       updateInvoice(index, {
         poNumber: result.poNumber,
+        invoiceNumber: result.invoiceNumber,
         billImageDataUrl: result.billImageDataUrl,
         ocrProcessed: true,
         isEditingOcr: false,
         isManualEdit: false,
         manualReasonCode: '',
         manualReasonCustom: '',
-        ocrData: { poNumber: result.poNumber },
+        ocrData: { poNumber: result.poNumber, invoiceNumber: result.invoiceNumber },
       });
     } finally {
       setScanningIndex(null);
@@ -86,12 +89,13 @@ export function InvoiceStep({
     if (nextEditing) {
       await verifyFingerprint({
         title: 'Override Authorization',
-        message: 'Scan fingerprint to authorize the PO number override',
+        message: 'Scan fingerprint to authorize the PO / invoice number override',
       });
     }
     if (!nextEditing) {
       updateInvoice(index, {
         poNumber: inv.ocrData.poNumber,
+        invoiceNumber: inv.ocrData.invoiceNumber || '',
         isEditingOcr: false,
         isManualEdit: false,
         manualReasonCode: '',
@@ -128,8 +132,8 @@ export function InvoiceStep({
         if (!inv.insideCompany) {
           showToast({
             variant: 'warning',
-            title: 'Inside Company Required',
-            message: `Select inside company for Invoice #${i + 1}.`,
+            title: 'Serving Company Required',
+            message: `Select serving company for Invoice #${i + 1}.`,
           });
           return;
         }
@@ -143,6 +147,14 @@ export function InvoiceStep({
         }
       } else {
         if (!(inv.poNumber || '').trim()) {
+          showToast({
+            variant: 'warning',
+            title: 'PO Number Required',
+            message: `Scan Invoice #${i + 1} to capture the PO number.`,
+          });
+          return;
+        }
+        if (!(inv.invoiceNumber || '').trim()) {
           showToast({
             variant: 'warning',
             title: 'Invoice Number Required',
@@ -161,8 +173,8 @@ export function InvoiceStep({
         if (isUnloading && !inv.outsideCompany.trim()) {
           showToast({
             variant: 'warning',
-            title: 'Outside Company Required',
-            message: `Enter outside company name for Invoice #${i + 1}.`,
+            title: 'Vendor Company Required',
+            message: `Enter vendor company name for Invoice #${i + 1}.`,
           });
           return;
         }
@@ -251,7 +263,7 @@ export function InvoiceStep({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
                 <div>
                   <label className="block text-label-sm uppercase font-bold text-ink-secondary mb-1.5">
-                    Inside Company<span className="text-[#EF4444] text-[14px] leading-none font-extrabold ml-1 align-middle" aria-hidden="true">*</span>
+                    Serving Company<span className="text-[#EF4444] text-[14px] leading-none font-extrabold ml-1 align-middle" aria-hidden="true">*</span>
                   </label>
                   <SearchableSelect
                     value={inv.insideCompany}
@@ -289,12 +301,12 @@ export function InvoiceStep({
               </div>
             ) : (
               <>
-                {/* Section 1: PO Number (scanned from invoice, override with fingerprint) */}
+                {/* Section 1: PO Number & Invoice Number (scanned from invoice, override with fingerprint) */}
                 <section className="border border-border-subtle bg-surface-bright p-3.5 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-2.5">
                     <div className="flex items-center gap-2 min-w-0">
                       <Icon name="qr_code_scanner" size={18} className="text-primary dark:text-primary-tint shrink-0" />
-                      <h3 className="text-label-sm uppercase font-bold text-ink-primary">PO Number</h3>
+                      <h3 className="text-label-sm uppercase font-bold text-ink-primary">PO & Invoice Number</h3>
                       {inv.ocrProcessed && (
                         <span
                           className={`uws-pill font-mono text-white ${
@@ -317,7 +329,7 @@ export function InvoiceStep({
                           ? 'Extracting...'
                           : inv.ocrProcessed
                             ? 'Retake Scan'
-                            : 'Scan PO Number'}
+                            : 'Scan Invoice'}
                       </button>
                       {inv.ocrProcessed && (
                         <button
@@ -357,22 +369,39 @@ export function InvoiceStep({
                         </a>
                       </div>
                     )}
-                    <div className="w-full sm:w-64 shrink-0">
-                      <label className="block text-label-sm uppercase font-bold text-ink-secondary mb-1.5">
-                        Invoice Number<span className="text-[#EF4444] text-[14px] leading-none font-extrabold ml-1 align-middle" aria-hidden="true">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        value={inv.poNumber || ''}
-                        disabled={!inv.isEditingOcr}
-                        onChange={(e) =>
-                          updateInvoice(index, { poNumber: e.target.value.toUpperCase() })
-                        }
-                        placeholder={
-                          inv.ocrProcessed ? 'Enter invoice number' : 'Scan invoice to read invoice number'
-                        }
-                        className="uws-input rounded-none h-9 font-mono text-mono-md uppercase disabled:bg-surface-low"
-                      />
+                    <div className="w-full sm:w-64 shrink-0 space-y-3">
+                      <div>
+                        <label className="block text-label-sm uppercase font-bold text-ink-secondary mb-1.5">
+                          PO Number<span className="text-[#EF4444] text-[14px] leading-none font-extrabold ml-1 align-middle" aria-hidden="true">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          value={inv.poNumber || ''}
+                          disabled={!inv.isEditingOcr}
+                          onChange={(e) =>
+                            updateInvoice(index, { poNumber: e.target.value.toUpperCase() })
+                          }
+                          placeholder={inv.ocrProcessed ? 'Enter PO number' : 'Scan invoice to read PO number'}
+                          className="uws-input rounded-none h-9 font-mono text-mono-md uppercase disabled:bg-surface-low"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-label-sm uppercase font-bold text-ink-secondary mb-1.5">
+                          Invoice Number<span className="text-[#EF4444] text-[14px] leading-none font-extrabold ml-1 align-middle" aria-hidden="true">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          value={inv.invoiceNumber || ''}
+                          disabled={!inv.isEditingOcr}
+                          onChange={(e) =>
+                            updateInvoice(index, { invoiceNumber: e.target.value.toUpperCase() })
+                          }
+                          placeholder={
+                            inv.ocrProcessed ? 'Enter invoice number' : 'Scan invoice to read invoice number'
+                          }
+                          className="uws-input rounded-none h-9 font-mono text-mono-md uppercase disabled:bg-surface-low"
+                        />
+                      </div>
                     </div>
                   </div>
 
@@ -380,7 +409,7 @@ export function InvoiceStep({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 border border-border-subtle bg-secondary-container/40">
                       <div className={inv.manualReasonCode === 'other' ? '' : 'sm:col-span-2'}>
                         <label className="block text-label-sm uppercase font-bold text-ink-secondary mb-1.5">
-                          PO Override Reason<span className="text-[#EF4444] text-[14px] leading-none font-extrabold ml-1 align-middle" aria-hidden="true">*</span>
+                          PO / Invoice Override Reason<span className="text-[#EF4444] text-[14px] leading-none font-extrabold ml-1 align-middle" aria-hidden="true">*</span>
                         </label>
                         <SearchableSelect
                           value={inv.manualReasonCode || ''}
@@ -410,19 +439,18 @@ export function InvoiceStep({
                   )}
                 </section>
 
-                {/* Section 2: Invoice details (all manual entry) */}
+                {/* Section 2: Invoice details */}
                 <section className="border border-border-subtle bg-surface-bright p-3.5 space-y-3">
                   <div className="flex items-center justify-between gap-2 border-b border-border-subtle pb-2.5">
                     <div className="flex items-center gap-2 min-w-0">
                       <Icon name="receipt_long" size={18} className="text-primary dark:text-primary-tint shrink-0" />
                       <h3 className="text-label-sm uppercase font-bold text-ink-primary">Invoice Details</h3>
-                      <span className="text-[11px] text-ink-secondary">Manual entry</span>
                     </div>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-label-sm uppercase font-bold text-ink-secondary mb-1.5">
-                        Inside Company<span className="text-[#EF4444] text-[14px] leading-none font-extrabold ml-1 align-middle" aria-hidden="true">*</span>
+                        Serving Company<span className="text-[#EF4444] text-[14px] leading-none font-extrabold ml-1 align-middle" aria-hidden="true">*</span>
                       </label>
                       <SearchableSelect
                         value={inv.insideCompany}
@@ -434,14 +462,14 @@ export function InvoiceStep({
 
                     <div>
                       <label className="block text-label-sm uppercase font-bold text-ink-secondary mb-1.5">
-                        Outside Company Name
+                        Vendor Company Name
                         {isUnloading && <span className="text-[#EF4444] text-[14px] leading-none font-extrabold ml-1 align-middle" aria-hidden="true">*</span>}
                       </label>
                       <input
                         type="text"
                         value={inv.outsideCompany}
                         onChange={(e) => updateInvoice(index, { outsideCompany: e.target.value })}
-                        placeholder={isUnloading ? 'Required for unloading' : 'Enter outside company'}
+                        placeholder={isUnloading ? 'Required for unloading' : 'Enter vendor company'}
                         className="uws-input rounded-none disabled:bg-surface-low"
                       />
                     </div>
@@ -473,13 +501,10 @@ export function InvoiceStep({
                       </div>
                       <div>
                         <label className="block text-label-sm uppercase font-bold text-ink-secondary mb-1.5">Unit</label>
-                        <SearchableSelect
-                          value={inv.unit}
-                          onChange={(val) => updateInvoice(index, { unit: val })}
-                          options={QUANTITY_UNITS}
-                          searchable={false}
-                          hideClear
-                        />
+                        {/* Unit is always KG */}
+                        <div className="uws-input rounded-none h-9 flex items-center font-mono text-mono-md text-ink-primary bg-surface-low cursor-default select-none">
+                          KG
+                        </div>
                       </div>
                     </div>
 

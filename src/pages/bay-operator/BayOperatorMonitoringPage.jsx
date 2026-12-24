@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { formatTime } from '../../utils/dateFormat';
-import { PoNumberBadge } from '../../components/common/PoNumberBadge';
+import { InvoiceNumberBadge, PoNumberBadge } from '../../components/common/PoNumberBadge';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { ConfirmModal } from '../../components/common/ConfirmModal';
+import { useFingerprint } from '../../components/common/FingerprintScanner';
 import { Icon } from '../../components/common/Icon';
 import { ImagePreviewModal } from '../../components/common/ImagePreviewModal';
 import { Navbar } from '../../components/common/Navbar';
@@ -107,6 +109,8 @@ function CameraFeedCard({
   stopLabel,
   disabled = false,
   onToggle,
+  isError = false,
+  errorLabel = 'AI anomaly detected — camera feed frozen',
 }) {
   return (
     <div className="border border-border-subtle bg-surface-bright flex flex-col min-h-0 h-full overflow-hidden">
@@ -118,7 +122,12 @@ function CameraFeedCard({
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <span className="font-mono text-[11px] text-[#94A3B8]">{camId}</span>
-          {isActive ? (
+          {isError ? (
+            <span className="uws-pill inline-flex items-center gap-1 bg-[#DC2626] text-white font-mono">
+              <Icon name="error" size={12} />
+              AI Error
+            </span>
+          ) : isActive ? (
             <span className="uws-pill inline-flex items-center gap-1 bg-[#DC2626] text-white font-mono">
               <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
               Live AI
@@ -133,7 +142,22 @@ function CameraFeedCard({
 
       {/* Camera Feed Viewport */}
       <div className="flex-1 min-h-0 bg-[#0F172A] flex flex-col items-center justify-center p-4 text-center relative overflow-hidden">
-        {isActive ? (
+        {isError ? (
+          <>
+            <div className="relative w-3/4 max-w-sm h-2/3 border-2 border-[#DC2626] bg-[#DC2626]/10 flex items-center justify-center">
+              <span className="uws-pill absolute -top-5 left-0 bg-[#DC2626] text-white font-mono">
+                Anomaly Detected
+              </span>
+              <div className="text-center space-y-1">
+                <Icon name="warning" size={32} className="text-[#F87171] mx-auto" />
+                <div className="font-mono text-[11px] text-[#FECACA]">{errorLabel}</div>
+              </div>
+            </div>
+            <div className="mt-2 font-mono text-[10px] text-[#F87171] uppercase">
+              Feed Frozen • New Weighment Required
+            </div>
+          </>
+        ) : isActive ? (
           <>
             <div className="relative w-3/4 max-w-sm h-2/3 border-2 border-[#22C55E] flex items-center justify-center">
               <span className="uws-pill absolute -top-5 left-0 bg-[#22C55E] text-[#052E16] font-mono">
@@ -158,6 +182,15 @@ function CameraFeedCard({
     </div>
   );
 }
+
+// Anomaly types the camera AI can report (demo).
+const ANOMALY_TYPES = [
+  'Items on the weighing platform were moved after the weight was captured',
+  'Weighment altered — material added or removed during capture',
+  'Person interfered with the items on the weighing platform',
+  'Camera view blocked or covered during weighment',
+  'Camera position changed — scene does not match the weighment',
+];
 
 export function BayOperatorMonitoringPage({ session }) {
   const navigate = useNavigate();
@@ -241,6 +274,12 @@ export function BayOperatorMonitoringPage({ session }) {
   const [pallets, setPallets] = useState([]);
 
   const [recordedWeights, setRecordedWeights] = useState([]);
+  // Simulated camera AI anomaly: freezes the screen until weighment is restarted.
+  const [anomalyEvent, setAnomalyEvent] = useState(null);
+  // Runs stopped by an anomaly, grouped as Anomaly Weighment 1, #2… (last weight = anomaly).
+  const [anomalyGroups, setAnomalyGroups] = useState([]);
+  const [simulateConfirmOpen, setSimulateConfirmOpen] = useState(false);
+  const { verifyFingerprint } = useFingerprint();
   const [expandedWeightId, setExpandedWeightId] = useState(null);
   const [leaveTarget, setLeaveTarget] = useState(null);
   const isExitingRef = useRef(false);
@@ -455,6 +494,76 @@ export function BayOperatorMonitoringPage({ session }) {
     });
   };
 
+  // Recorded Weights drawer: ongoing weighment first, then each anomaly group.
+  const weightRows = useMemo(() => {
+    if (recordedWeights.length === 0 && anomalyGroups.length === 0) return [];
+    const rows = [
+      { __header: true, key: 'hdr-ongoing', label: 'Ongoing Weighment', note: `${recordedWeights.length} weight(s)` },
+    ];
+    if (recordedWeights.length === 0) rows.push({ __empty: true, key: 'empty-ongoing' });
+    rows.push(...recordedWeights);
+    [...anomalyGroups].reverse().forEach((g) => {
+      rows.push({
+        __header: true,
+        anomaly: true,
+        key: `hdr-${g.id}`,
+        label: `Anomaly Weighment ${g.run}`,
+        note: `Anomaly at Weight ${g.anomalyIndex}`,
+      });
+      rows.push(...[...g.weights].reverse());
+    });
+    return rows;
+  }, [recordedWeights, anomalyGroups]);
+
+  // Demo: camera AI throws an anomaly. The scan in progress is discarded and every weight
+  // recorded so far is registered as an anomaly weighment (kept, but not counted).
+  const handleSimulateAnomaly = () => {
+    setSimulateConfirmOpen(false);
+    const reason = ANOMALY_TYPES[Math.floor(Math.random() * ANOMALY_TYPES.length)];
+    const sorted = [...recordedWeights].sort((a, b) => a.index - b.index);
+    const last = sorted[sorted.length - 1];
+    let group = null;
+    if (last) {
+      group = {
+        id: `ANOM-${Date.now()}`,
+        run: anomalyGroups.length + 1,
+        at: new Date().toISOString(),
+        anomalyIndex: last.index,
+        weights: sorted.map((w) =>
+          w.id === last.id ? { ...w, anomalyDetected: true, anomalyReason: reason } : w
+        ),
+      };
+      setAnomalyGroups((prev) => [...prev, group]);
+    }
+    setRecordedWeights([]);
+    resetWeightForm();
+    setDrawerOpen(false);
+    setHistoryDrawerOpen(false);
+    setAnomalyEvent({ group, reason, at: new Date().toISOString() });
+    showToast({
+      variant: 'error',
+      title: 'Anomaly Detected',
+      message: group
+        ? `Weight ${group.anomalyIndex} registered as anomaly — run grouped as Anomaly Weighment ${group.run}.`
+        : 'Camera AI anomaly — current scan discarded.',
+    });
+  };
+
+  // Starting a new weighment after an anomaly needs fingerprint authorization.
+  const handleRestartAfterAnomaly = async () => {
+    await verifyFingerprint({
+      title: 'Authorize New Weighment',
+      message: 'Scan fingerprint to start a new weighment after the anomaly',
+    });
+    setAnomalyEvent(null);
+    setIsDockMonitoring(true);
+    showToast({
+      variant: 'success',
+      title: 'New Weighment Started',
+      message: 'New weighment started from Weight 1.',
+    });
+  };
+
   const handleRejectProduct = (reason) => {
     setRejectOpen(false);
     setIsDockMonitoring(false);
@@ -495,11 +604,15 @@ export function BayOperatorMonitoringPage({ session }) {
       driverPhotoDataUrl: record?.driverPhotoDataUrl,
       invoices: record?.invoices || [],
       weights: recordedWeights,
+      anomalyWeighments: anomalyGroups,
+      anomalySummary: anomalyGroups.length
+        ? anomalyGroups.map((g) => `Anomaly Weighment ${g.run}: Weight ${g.anomalyIndex}`).join(' · ')
+        : '',
     });
 
     showToast({
       variant: 'error',
-      title: 'Product Rejected & Bay Closed',
+      title: 'Material Rejected & Bay Closed',
       message: `${record?.vehicleNumber || 'Vehicle'} rejected: ${reason}`,
     });
 
@@ -545,7 +658,13 @@ export function BayOperatorMonitoringPage({ session }) {
       driverPhotoDataUrl: record?.driverPhotoDataUrl,
       invoices: record?.invoices || [],
       weights: isUnloading ? recordedWeights : [],
+      anomalyWeighments: isUnloading ? anomalyGroups : [],
+      anomalySummary: anomalyGroups.length
+        ? anomalyGroups.map((g) => `Anomaly Weighment ${g.run}: Weight ${g.anomalyIndex}`).join(' · ')
+        : '',
     });
+
+    setAnomalyGroups([]);
 
     showToast({
       variant: 'success',
@@ -566,7 +685,7 @@ export function BayOperatorMonitoringPage({ session }) {
     <div className="h-screen bg-surface text-ink-primary flex flex-col overflow-hidden">
       <Navbar session={session} />
 
-      <main className="flex-1 min-h-0 flex flex-col p-3 sm:p-4 gap-3 overflow-hidden">
+      <main className="flex-1 min-w-0 min-h-0 flex flex-col p-3 sm:p-4 gap-3 overflow-hidden">
         {/* Header Row (NO Back button) */}
         <div className="shrink-0 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 flex-wrap">
@@ -581,12 +700,12 @@ export function BayOperatorMonitoringPage({ session }) {
                 : `${operationTitle} Operation`}
             </h1>
             {record?.vehicleNumber && (
-              <span className="inline-block bg-[#FACC15] text-[#0F172A] border border-[#0F172A] px-2.5 py-0.5 font-mono text-mono-sm font-bold tracking-wider">
+              <span className="uws-pill bg-[#FACC15] text-[#0F172A] border-[#0F172A] font-mono">
                 {record.vehicleNumber}
               </span>
             )}
             {record?.txnNumber && (
-              <span className="font-mono text-mono-sm font-semibold px-2.5 py-0.5 bg-primary text-primary-foreground">
+              <span className="uws-pill bg-primary text-primary-foreground font-mono">
                 {record.txnNumber}
               </span>
             )}
@@ -608,6 +727,15 @@ export function BayOperatorMonitoringPage({ session }) {
           <div className="flex items-center flex-wrap gap-2 shrink-0">
             {record && isSpecialMicroUnloading && (
               <>
+                <button
+                  type="button"
+                  onClick={() => setSimulateConfirmOpen(true)}
+                  disabled={Boolean(anomalyEvent)}
+                  className="h-9 px-4 rounded-none border border-[#DC2626] bg-surface-bright text-[#DC2626] hover:bg-[#DC2626] hover:text-white disabled:opacity-50 disabled:cursor-not-allowed font-semibold text-body-sm inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <Icon name="warning" size={16} />
+                  Simulate Anomaly
+                </button>
                 <button
                   type="button"
                   onClick={() => setHistoryDrawerOpen(true)}
@@ -648,7 +776,8 @@ export function BayOperatorMonitoringPage({ session }) {
                 : 'Camera 1 — Live Bay Monitoring'
             }
             camId="CAM-BAY-01"
-            isActive={isDockMonitoring}
+            isActive={isDockMonitoring && !anomalyEvent}
+            isError={Boolean(anomalyEvent)}
             badgeText={
               record
                 ? `${operationTitle} • CONTAINER / PALLET AI`
@@ -699,12 +828,20 @@ export function BayOperatorMonitoringPage({ session }) {
                     <dd className="font-medium text-ink-primary">{record?.driverName || '—'}</dd>
                   </div>
                   {record?.invoices?.[0] && (
-                    <div className="flex items-center justify-between gap-3">
-                      <dt className="text-ink-secondary">Invoice Number</dt>
-                      <dd>
-                        <PoNumberBadge invoice={record.invoices[0]} />
-                      </dd>
-                    </div>
+                    <>
+                      <div className="flex items-center justify-between gap-3">
+                        <dt className="text-ink-secondary">PO Number</dt>
+                        <dd>
+                          <PoNumberBadge invoice={record.invoices[0]} />
+                        </dd>
+                      </div>
+                      <div className="flex items-center justify-between gap-3">
+                        <dt className="text-ink-secondary">Invoice Number</dt>
+                        <dd>
+                          <InvoiceNumberBadge invoice={record.invoices[0]} />
+                        </dd>
+                      </div>
+                    </>
                   )}
                   {record?.invoices?.[0]?.materialName && (
                     <div className="flex items-center justify-between gap-3">
@@ -1043,12 +1180,33 @@ export function BayOperatorMonitoringPage({ session }) {
           </button>
         }
       >
-        {recordedWeights.length === 0 ? (
+        {weightRows.length === 0 ? (
           <div className="py-10 flex items-center justify-center text-body-sm text-ink-secondary p-6 text-center">
             No micro-weights recorded yet. Click Add New Weight to record one.
           </div>
         ) : (
-          recordedWeights.map((w) => {
+          weightRows.map((w) => {
+            if (w.__header) {
+              return (
+                <div
+                  key={w.key}
+                  className={`flex items-center justify-between gap-2 pt-1 ${w.anomaly ? 'text-[#DC2626]' : 'text-primary dark:text-primary-tint'}`}
+                >
+                  <span className="text-label-sm uppercase font-bold flex items-center gap-1.5">
+                    <Icon name={w.anomaly ? 'warning' : 'scale'} size={16} />
+                    {w.label}
+                  </span>
+                  <span className="font-mono text-[11px] text-ink-secondary">{w.note}</span>
+                </div>
+              );
+            }
+            if (w.__empty) {
+              return (
+                <div key={w.key} className="p-3 border border-dashed border-border-subtle text-body-sm text-ink-secondary text-center">
+                  No weights in the ongoing weighment yet.
+                </div>
+              );
+            }
             const isExpanded = expandedWeightId === w.id;
             return (
               <div
@@ -1070,9 +1228,16 @@ export function BayOperatorMonitoringPage({ session }) {
                     <span className="font-mono text-[11px] text-ink-secondary">
                       {formatTime(w.time)}
                     </span>
+                    {w.anomalyDetected && (
+                      <span className="uws-pill bg-[#DC2626] text-white font-mono">Anomaly</span>
+                    )}
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
-                    <span className="font-mono text-body-sm font-bold text-[#16A34A]">
+                    <span
+                      className={`font-mono text-body-sm font-bold ${
+                        w.anomalyDetected ? 'text-[#DC2626] line-through' : 'text-[#16A34A]'
+                      }`}
+                    >
                       Net: {w.netWeightKg.toFixed(2)} KG
                     </span>
                     <Icon
@@ -1185,6 +1350,64 @@ export function BayOperatorMonitoringPage({ session }) {
         )}
       </BaseDrawer>
 
+      {/* Warning before simulating an anomaly */}
+      <ConfirmModal
+        open={simulateConfirmOpen}
+        onClose={() => setSimulateConfirmOpen(false)}
+        onConfirm={handleSimulateAnomaly}
+        icon="warning"
+        variant="warning"
+        title="Simulate Anomaly?"
+        description="The bay camera will report an anomaly at the weighing platform (items moved or weighment altered). The screen freezes and a new weighment must be started."
+        confirmLabel="Simulate Anomaly"
+      />
+
+      {/* Anomaly modal — freezes the screen (no backdrop close / Esc) until restart */}
+      {anomalyEvent &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+            role="alertdialog"
+            aria-modal="true"
+            aria-label="Anomaly Detected"
+          >
+            <div className="relative z-10 w-full max-w-lg bg-surface-bright border border-[#DC2626] rounded-none shadow-2xl overflow-hidden animate-modal-in">
+              <div className="px-5 py-4 bg-[#DC2626] text-white flex items-center gap-2">
+                <Icon name="warning" size={20} />
+                <h3 className="font-display text-title-md font-bold">Anomaly Detected</h3>
+              </div>
+              <div className="p-6 space-y-4 text-center">
+                <p className="text-body-sm text-ink-secondary">
+                  The bay camera detected an anomaly at the weighing platform. The screen is frozen and the
+                  ongoing weighment has been stopped.
+                </p>
+                <div className="p-3 border border-[#B91C1C] bg-[#DC2626] text-white text-body-sm text-left space-y-0.5">
+                  <div className="text-[11px] uppercase font-mono font-bold">Camera Anomaly</div>
+                  <div className="font-semibold">{anomalyEvent.reason}</div>
+                </div>
+
+                <p className="text-[12px] text-ink-secondary">
+                  Scan your fingerprint to start a new weighment.
+                </p>
+                {record?.vehicleNumber && (
+                  <div className="font-mono text-[18px] font-bold tracking-wider text-primary dark:text-primary-tint">
+                    {record.vehicleNumber}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={handleRestartAfterAnomaly}
+                  className="w-full h-9 px-4 rounded-none bg-gradient-to-r from-[#6D28D9] to-[#A855F7] hover:from-[#5B21B6] hover:to-[#9333EA] text-white font-semibold text-body-sm inline-flex items-center justify-center gap-1.5 shadow-sm"
+                >
+                  <Icon name="fingerprint" size={16} />
+                  Start New Weighment
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
       {/* Warning Modal for Complete Process (like signout) */}
       {completeModalOpen &&
         createPortal(
@@ -1199,7 +1422,7 @@ export function BayOperatorMonitoringPage({ session }) {
               onClick={() => setCompleteModalOpen(false)}
               aria-hidden="true"
             />
-            <div className="relative z-10 w-full max-w-md bg-surface-bright border border-border-subtle rounded-none shadow-2xl p-6 text-center space-y-5 animate-modal-in">
+            <div className={`relative z-10 w-full ${isUnloading && recordedWeights.length > 0 ? "max-w-lg" : "max-w-md"} bg-surface-bright border border-border-subtle rounded-none shadow-2xl p-6 text-center space-y-5 animate-modal-in`}>
               <div className="mx-auto w-12 h-12 border flex items-center justify-center bg-[#0D9488] text-white border-[#0D9488]">
                 <Icon name="task_alt" size={26} />
               </div>
@@ -1216,6 +1439,50 @@ export function BayOperatorMonitoringPage({ session }) {
                   </div>
                 )}
               </div>
+
+              {/* Weighment summary (ongoing weights only; anomaly weighments are not counted) */}
+              {isUnloading && recordedWeights.length > 0 && (() => {
+                const sum = (fn) => recordedWeights.reduce((t, w) => t + (Number(fn(w)) || 0), 0);
+                const gross = sum((w) => w.grossWeightKg);
+                const containerTare = sum((w) => w.containerTareKg);
+                const palletTare = sum((w) => w.palletTareKg);
+                const tare = sum((w) => w.totalTareKg);
+                const net = sum((w) => w.netWeightKg);
+                const kg = (v) => `${v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} KG`;
+                const cards = [
+                  { label: "Total Gross", value: kg(gross), icon: "monitor_weight" },
+                  { label: "Container Weight", value: kg(containerTare), icon: "inventory_2" },
+                  { label: "Pallet Weight", value: kg(palletTare), icon: "pallet" },
+                  { label: "Total Tare", value: kg(tare), icon: "remove_circle_outline" },
+                ];
+                return (
+                  <div className="text-left space-y-2.5">
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {cards.map((c) => (
+                        <div key={c.label} className="p-3 border border-border-subtle bg-surface">
+                          <div className="flex items-center gap-1.5 text-[10px] uppercase font-mono font-bold text-ink-secondary">
+                            <Icon name={c.icon} size={14} />
+                            {c.label}
+                          </div>
+                          <div className="font-mono text-title-md font-bold text-ink-primary mt-1">{c.value}</div>
+                        </div>
+                      ))}
+                      <div className="col-span-2 p-3 border bg-[#16A34A] text-white border-[#15803D]">
+                        <div className="flex items-center gap-1.5 text-[10px] uppercase font-mono font-bold text-white/90">
+                          <Icon name="check_circle" size={14} />
+                          Total Net
+                        </div>
+                        <div className="font-mono text-title-md font-bold mt-1">{kg(net)}</div>
+                      </div>
+                    </div>
+                    {anomalyGroups.length > 0 && (
+                      <div className="text-[12px] text-[#DC2626] dark:text-[#F87171] font-semibold text-center">
+                        {anomalyGroups.length} anomaly weighment(s) excluded from these totals.
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               <div className="flex items-center justify-between gap-2.5 pt-1">
                 <button

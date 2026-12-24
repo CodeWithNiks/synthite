@@ -3,19 +3,34 @@ import { formatDateTime } from '../../utils/dateFormat';
 import { useNavigate } from 'react-router-dom';
 import { CustomDatePicker } from '../../components/common/CustomDatePicker';
 import { Icon } from '../../components/common/Icon';
-import { Navbar } from '../../components/common/Navbar';
+import { BayOperationShell } from '../../components/bay-operator/BayOperationShell';
+import { getSessionBayId, getBayDisplay, isSameBay } from '../../utils/bayDisplay';
 import { Pagination } from '../../components/common/Pagination';
 import { SearchableSelect } from '../../components/common/SearchableSelect';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { bayOperatorHistoryService } from '../../services/bayOperatorHistoryService';
 import { SummaryKpiStrip } from '../../components/common/SummaryKpiStrip';
 import { FilterBar, FilterSearchInput } from '../../components/common/FilterBar';
-import { getPoNumbersLabel } from '../../models/vehicleRegistrationModel';
+import { getInvoiceNumbersLabel, getPoNumbersLabel } from '../../models/vehicleRegistrationModel';
+import { sortRows } from '../../utils/sortRows';
+
+const SORT_OPTIONS = [
+  { value: 'newest', label: 'Newest First', get: (r) => `${r.date || ''} ${r.startedAt || ''}`.trim(), dir: 'desc' },
+  { value: 'oldest', label: 'Oldest First', get: (r) => `${r.date || ''} ${r.startedAt || ''}`.trim(), dir: 'asc' },
+  { value: 'vehicle_asc', label: 'Vehicle No. (A–Z)', get: (r) => r.vehicleNumber, dir: 'asc' },
+  { value: 'vehicle_desc', label: 'Vehicle No. (Z–A)', get: (r) => r.vehicleNumber, dir: 'desc' },
+  { value: 'net_desc', label: 'Net Weight (High–Low)', get: (r) => Number(r.totalNetKg) || 0, dir: 'desc' },
+  { value: 'net_asc', label: 'Net Weight (Low–High)', get: (r) => Number(r.totalNetKg) || 0, dir: 'asc' },
+];
 
 const OPERATION_OPTIONS = [
   { value: 'loading', label: 'Loading' },
   { value: 'unloading', label: 'Unloading' },
 ];
+
+// Anomalies of a bay operation: anomaly weights + anomaly weighments (runs stopped by the camera).
+const getAnomalyCount = (rec) =>
+  (rec.weights || []).filter((w) => w.anomalyDetected).length + (rec.anomalyWeighments || []).length;
 
 const STATUS_OPTIONS = [
   { value: 'COMPLETED', label: 'COMPLETED' },
@@ -35,25 +50,36 @@ function getBayStatusVariant(status) {
   return 'neutral';
 }
 
-export function BayOperatorHistoryPage({ session }) {
+export function BayOperatorHistoryPage({ session, mode = 'microweighment' }) {
   const navigate = useNavigate();
+  // Bay operator login: same records, limited to the operator's own bay, with the sidebar.
+  const isBayOps = mode === 'bay-ops';
+  const basePath = isBayOps ? '/bay-operator/weighments' : '/microweighment-operator/history';
+  const terminalPath = isBayOps ? '/bay-operator/terminal' : '/microweighment-operator/terminal';
+  const assignedBayId = isBayOps ? getSessionBayId(session) || 'BAY-01' : null;
+  const assignedBay = isBayOps ? getBayDisplay(assignedBayId) : null;
   const [searchQuery, setSearchQuery] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [operationFilter, setOperationFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [anomalyFilter, setAnomalyFilter] = useState('');
+  const [sortBy, setSortBy] = useState(SORT_OPTIONS[0].value);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
-  const allRecords = useMemo(() => bayOperatorHistoryService.getAll(), []);
+  const allRecords = useMemo(() => {
+    const all = bayOperatorHistoryService.getAll();
+    return isBayOps ? all.filter((r) => isSameBay(r.allottedBay, assignedBayId)) : all;
+  }, [isBayOps, assignedBayId]);
 
   const stats = useMemo(() => {
     const total = allRecords.length;
     const completedCount = allRecords.filter((r) => r.status === 'COMPLETED').length;
     const bayInCount = allRecords.filter((r) => r.status === 'BAY IN').length;
     const rejectedCount = allRecords.filter((r) => r.status === 'REJECTED').length;
-    return { total, completedCount, bayInCount, rejectedCount };
+    const anomalyCount = allRecords.filter((r) => r.hasAnomaly || getAnomalyCount(r) > 0).length;
+    return { total, completedCount, bayInCount, rejectedCount, anomalyCount };
   }, [allRecords]);
 
   const filteredRecords = useMemo(() => {
@@ -64,8 +90,9 @@ export function BayOperatorHistoryPage({ session }) {
       if (endDate && recDate > endDate) return false;
       if (operationFilter && rec.operationType !== operationFilter) return false;
       if (statusFilter && rec.status !== statusFilter) return false;
-      if (anomalyFilter === 'yes' && !rec.hasAnomaly) return false;
-      if (anomalyFilter === 'no' && rec.hasAnomaly) return false;
+      const anyAnomaly = rec.hasAnomaly || getAnomalyCount(rec) > 0;
+      if (anomalyFilter === 'yes' && !anyAnomaly) return false;
+      if (anomalyFilter === 'no' && anyAnomaly) return false;
       if (!q) return true;
       return (
         (rec.txnNumber || '').toLowerCase().includes(q) ||
@@ -76,51 +103,54 @@ export function BayOperatorHistoryPage({ session }) {
     });
   }, [allRecords, searchQuery, fromDate, endDate, operationFilter, statusFilter, anomalyFilter]);
 
+  const sortedRows = useMemo(() => sortRows(filteredRecords, sortBy, SORT_OPTIONS), [filteredRecords, sortBy]);
   const paginatedRecords = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
-    return filteredRecords.slice(start, start + pageSize);
-  }, [filteredRecords, currentPage, pageSize]);
+    return sortedRows.slice(start, start + pageSize);
+  }, [sortedRows, currentPage, pageSize]);
 
   return (
-    <div className="min-h-screen bg-surface text-ink-primary flex flex-col">
-      <Navbar session={session} />
+    <BayOperationShell isBayOps={isBayOps} session={session}>
 
-      <main className="flex-1 p-3 sm:p-4 lg:p-6">
+      <main className="flex-1 min-w-0 p-3 sm:p-4 lg:p-6">
         <div className="max-w-content w-full mx-auto space-y-3">
-          {/* Header Row */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* Header Card */}
+          <div className="uws-card rounded-none p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <button
                 type="button"
-                onClick={() => navigate('/microweighment-operator/terminal')}
+                onClick={() => navigate(terminalPath)}
                 className="uws-btn-secondary rounded-none h-9 px-3.5 text-body-sm inline-flex items-center gap-1.5"
               >
                 <Icon name="arrow_back" size={16} />
                 Back
               </button>
               <div>
-                <h1 className="font-display text-headline-md text-ink-primary">
-                  Bay Operation Listing
+                <h1 className="font-display text-headline-lg text-ink-primary">
+                  {isBayOps ? 'Weighment Records' : 'Bay Operation Listing'}
                 </h1>
                 <div className="font-mono text-mono-sm text-primary dark:text-primary-tint font-bold">
                   {filteredRecords.length} RECORDS
+                  {assignedBay ? ` · ${assignedBay.label || assignedBayId}` : ''}
                 </div>
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => navigate('/microweighment-operator/terminal')}
-              className="uws-btn-primary rounded-none h-9 px-4 text-body-sm inline-flex items-center gap-1.5 shrink-0"
-            >
-              <Icon name="play_arrow" size={16} />
-              Start New Bay Operation
-            </button>
+            {!isBayOps && (
+              <button
+                type="button"
+                onClick={() => navigate(terminalPath)}
+                className="uws-btn-primary rounded-none h-9 px-4 text-body-sm inline-flex items-center gap-1.5 shrink-0"
+              >
+                <Icon name="play_arrow" size={16} />
+                Start New Bay Operation
+              </button>
+              )}
           </div>
 
           {/* Summary KPI Strip */}
           <SummaryKpiStrip
-            columnsClass="grid-cols-2 lg:grid-cols-4"
+            columnsClass="grid-cols-2 lg:grid-cols-5"
             cards={[
               { label: 'TOTAL OPERATIONS', val: stats.total, icon: 'warehouse', bg: 'bg-[#1D4ED8]' },
               {
@@ -141,11 +171,30 @@ export function BayOperatorHistoryPage({ session }) {
                 icon: 'block',
                 bg: 'bg-[#DC2626]',
               },
+              {
+                label: 'ANOMALIES',
+                val: stats.anomalyCount,
+                icon: 'warning',
+                bg: 'bg-[#EA580C]',
+                onClick: () => {
+                  setAnomalyFilter((p) => (p === 'yes' ? '' : 'yes'));
+                  setCurrentPage(1);
+                },
+                selected: anomalyFilter === 'yes',
+                ring: 'ring-[#EA580C]',
+              },
             ]}
           />
 
           {/* Filters Bar */}
-          <FilterBar columnsClass="sm:grid-cols-2 lg:grid-cols-6">
+          <FilterBar
+    sortOptions={SORT_OPTIONS}
+    sortValue={sortBy}
+    onSortChange={(v) => {
+      setSortBy(v);
+      setCurrentPage(1);
+    }}
+  >
             <FilterSearchInput
               value={searchQuery}
               onChange={(v) => {
@@ -210,22 +259,23 @@ export function BayOperatorHistoryPage({ session }) {
           {/* Table (Tablet & Laptop) — Fixed column widths */}
           <div className="hidden md:block uws-card rounded-none overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="uws-table w-full min-w-[960px] table-fixed text-left border-collapse">
+              <table className="uws-table w-full min-w-[1080px] table-fixed text-left border-collapse">
                 <thead className="bg-primary text-primary-foreground font-mono text-label-sm uppercase">
                   <tr>
-                    <th className="w-[15%] px-4 py-3">Visit ID / Time</th>
-                    <th className="w-[18%] px-4 py-3">Vehicle</th>
-                    <th className="w-[18%] px-4 py-3">Operation / Type</th>
-                    <th className="w-[13%] px-4 py-3">Invoice Number</th>
-                    <th className="w-[14%] px-4 py-3">Weights / Net</th>
-                    <th className="w-[14%] px-4 py-3">Bay Status</th>
-                    <th className="w-[8%] px-4 py-3 text-right">Action</th>
+                    <th className="w-[14%] px-4 py-3">Visit ID / Time</th>
+                    <th className="w-[14%] px-4 py-3">Vehicle</th>
+                    <th className="w-[16%] px-4 py-3">Operation / Type</th>
+                    <th className="w-[15%] px-4 py-3">Invoice / PO Number</th>
+                    <th className="w-[12%] px-4 py-3">Weights / Net</th>
+                    <th className="w-[12%] px-4 py-3">Anomaly</th>
+                    <th className="w-[11%] px-4 py-3">Bay Status</th>
+                    <th className="w-[6%] px-4 py-3 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-subtle text-body-sm">
                   {paginatedRecords.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="py-10 text-center text-ink-secondary">
+                      <td colSpan={8} className="py-10 text-center text-ink-secondary">
                         No bay operation records found.
                       </td>
                     </tr>
@@ -233,14 +283,11 @@ export function BayOperatorHistoryPage({ session }) {
                     paginatedRecords.map((rec) => (
                       <tr key={rec.id} className="hover:bg-surface-low transition-colors">
                         <td className="px-4 py-2.5 truncate">
-                          <button
-                            type="button"
-                            onClick={() => navigate(`/microweighment-operator/history/${rec.id}`)}
-                            className="font-mono font-bold text-primary dark:text-primary-tint truncate hover:underline text-left block max-w-full cursor-pointer"
+                          <span className="font-mono font-bold text-primary dark:text-primary-tint truncate block max-w-full"
                             title={rec.txnNumber}
                           >
                             {rec.txnNumber}
-                          </button>
+                          </span>
                           <div className="font-mono text-mono-sm text-ink-secondary truncate">
                             {formatDateTime(rec.date, rec.startedAt)}
                           </div>
@@ -256,17 +303,24 @@ export function BayOperatorHistoryPage({ session }) {
                         <td className="px-4 py-2.5 truncate">
                           <div className="capitalize font-semibold text-ink-primary truncate">
                             {rec.operationType}
-                            {rec.invoices?.[0]?.invoiceNumber
-                              ? ` · ${rec.invoices[0].invoiceNumber}`
-                              : ''}
                           </div>
                           <div className="text-[11px] text-ink-secondary truncate">
-                            {rec.specialMicroWeighment ? 'Special Micro-Weighment' : 'Standard'}
+                            {rec.operationType === 'loading'
+                              ? 'Loading — no weighment'
+                              : rec.specialMicroWeighment
+                                ? 'Special Micro-Weighment'
+                                : 'Normal Bay'}
                           </div>
                         </td>
                         <td className="px-4 py-2.5 truncate">
                           <div
                             className="font-mono font-semibold text-ink-primary truncate"
+                            title={getInvoiceNumbersLabel(rec.invoices)}
+                          >
+                            {getInvoiceNumbersLabel(rec.invoices)}
+                          </div>
+                          <div
+                            className="font-mono text-[11px] text-ink-secondary truncate"
                             title={getPoNumbersLabel(rec.invoices)}
                           >
                             {getPoNumbersLabel(rec.invoices)}
@@ -283,9 +337,22 @@ export function BayOperatorHistoryPage({ session }) {
                           </div>
                         </td>
                         <td className="px-4 py-2.5">
+                          {(() => {
+                            const n = getAnomalyCount(rec);
+                            if (rec.operationType === 'loading') {
+                              return <span className="text-ink-secondary">—</span>;
+                            }
+                            return n > 0 || rec.hasAnomaly ? (
+                              <StatusBadge variant="error">Anomaly</StatusBadge>
+                            ) : (
+                              <StatusBadge variant="success">Clear</StatusBadge>
+                            );
+                          })()}
+                        </td>
+                        <td className="px-4 py-2.5">
                           <StatusBadge
                             variant={getBayStatusVariant(rec.status)}
-                            className="w-[104px] h-7 justify-center"
+                            className="w-[96px]"
                           >
                             {rec.status}
                           </StatusBadge>
@@ -293,8 +360,8 @@ export function BayOperatorHistoryPage({ session }) {
                         <td className="px-4 py-2.5 text-right">
                           <button
                             type="button"
-                            onClick={() => navigate(`/microweighment-operator/history/${rec.id}`)}
-                            className="h-8 w-8 border border-border-subtle bg-surface-bright hover:bg-secondary-container inline-flex items-center justify-center text-primary dark:text-primary-tint"
+                            onClick={() => navigate(`${basePath}/${rec.id}`)}
+                            className="h-8 w-8 hover:text-primary-container transition-colors inline-flex items-center justify-center text-primary dark:text-primary-tint"
                             title="View Bay Operation Details"
                             aria-label="View Bay Operation Details"
                           >
@@ -320,13 +387,10 @@ export function BayOperatorHistoryPage({ session }) {
                 <div key={rec.id} className="uws-card rounded-none p-3.5 space-y-2 text-body-sm">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <button
-                        type="button"
-                        onClick={() => navigate(`/microweighment-operator/history/${rec.id}`)}
-                        className="font-mono font-bold text-primary dark:text-primary-tint truncate hover:underline text-left block max-w-full"
+                      <span className="font-mono font-bold text-primary dark:text-primary-tint truncate block max-w-full"
                       >
                         {rec.txnNumber}
-                      </button>
+                      </span>
                       <div className="font-mono font-bold text-ink-primary">
                         {rec.vehicleNumber}
                       </div>
@@ -339,7 +403,10 @@ export function BayOperatorHistoryPage({ session }) {
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-ink-secondary">
                     <span className="capitalize">
                       {rec.operationType} ·{' '}
-                      {rec.specialMicroWeighment ? 'Special Micro' : 'Standard'}
+                      {rec.specialMicroWeighment ? 'Special Micro' : 'Normal Bay'}
+                      {getAnomalyCount(rec) > 0 && (
+                        <span className="ml-1.5 font-semibold text-[#DC2626]">· Anomaly</span>
+                      )}
                     </span>
                     <span className="font-mono font-semibold text-ink-primary">
                       {rec.totalNetKg > 0 ? `${rec.totalNetKg.toFixed(2)} KG` : 'Not Started'}
@@ -352,7 +419,7 @@ export function BayOperatorHistoryPage({ session }) {
                     </span>
                     <button
                       type="button"
-                      onClick={() => navigate(`/microweighment-operator/history/${rec.id}`)}
+                      onClick={() => navigate(`${basePath}/${rec.id}`)}
                       className="h-9 px-2.5 border border-border-subtle bg-surface-bright hover:bg-secondary-container inline-flex items-center gap-1 text-primary dark:text-primary-tint font-semibold"
                     >
                       <Icon name="open_in_new" size={14} />
@@ -379,6 +446,6 @@ export function BayOperatorHistoryPage({ session }) {
           )}
         </div>
       </main>
-    </div>
+    </BayOperationShell>
   );
 }

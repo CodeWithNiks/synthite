@@ -4,7 +4,7 @@ import { Icon } from '../../components/common/Icon';
 import { Navbar } from '../../components/common/Navbar';
 import { useToast } from '../../components/common/Toast';
 import { vehicleRegistrationService } from '../../services/vehicleRegistrationService';
-import { PoNumberBadge } from '../../components/common/PoNumberBadge';
+import { InvoiceNumberBadge, PoNumberBadge } from '../../components/common/PoNumberBadge';
 
 const QR_SCAN_INTERVAL_SEC = 20;
 
@@ -100,7 +100,7 @@ export function BayOperatorTerminalPage({ session }) {
     <div className="min-h-screen bg-surface text-ink-primary flex flex-col">
       <Navbar session={session} />
 
-      <main className="flex-1 p-3 sm:p-4 lg:p-6 flex flex-col">
+      <main className="flex-1 min-w-0 p-3 sm:p-4 lg:p-6 flex flex-col">
         <div className="max-w-5xl w-full mx-auto flex-1 flex flex-col gap-4">
           {/* Header Row */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -120,20 +120,11 @@ export function BayOperatorTerminalPage({ session }) {
               <h1 className="font-display text-title-lg sm:text-headline-md text-ink-primary">
                 Microweighment QR Scanner
               </h1>
-              <span className="font-mono text-mono-sm font-semibold px-2.5 py-0.5 bg-primary text-primary-foreground">
+              <span className="uws-pill bg-primary text-primary-foreground font-mono">
                 {session?.terminalId || 'KAD-01-BAYOP01'}
               </span>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              <Link
-                to="/microweighment-operator/history"
-                className="uws-btn-primary rounded-none h-9 px-4 text-body-sm inline-flex items-center gap-1.5 shrink-0"
-              >
-                <Icon name="list_alt" size={17} />
-                Listing
-              </Link>
-            </div>
           </div>
 
           {/* Automatic Camera QR Scanner Card */}
@@ -204,12 +195,20 @@ export function BayOperatorTerminalPage({ session }) {
                       </dd>
                     </div>
                     {currentInvoice && (
-                      <div>
-                        <dt className="text-[#94A3B8] text-[11px] uppercase">Invoice Number</dt>
-                        <dd className="mt-0.5">
-                          <PoNumberBadge invoice={currentInvoice} />
-                        </dd>
-                      </div>
+                      <>
+                        <div>
+                          <dt className="text-[#94A3B8] text-[11px] uppercase">PO Number</dt>
+                          <dd className="mt-0.5">
+                            <PoNumberBadge invoice={currentInvoice} />
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-[#94A3B8] text-[11px] uppercase">Invoice Number</dt>
+                          <dd className="mt-0.5">
+                            <InvoiceNumberBadge invoice={currentInvoice} />
+                          </dd>
+                        </div>
+                      </>
                     )}
                     {currentInvoice?.materialName && (
                       <div>
@@ -225,7 +224,7 @@ export function BayOperatorTerminalPage({ session }) {
                     <button
                       type="button"
                       onClick={() => startMonitoringForRecord(foundRecord)}
-                      className="h-9 px-4 rounded-none bg-[#14B8A6] hover:bg-[#0D9488] text-white font-semibold text-body-sm inline-flex items-center gap-1.5"
+                      className="h-9 px-4 rounded-none bg-[#14B8A6] hover:bg-[#0F766E] transition-colors text-white font-semibold text-body-sm inline-flex items-center gap-1.5"
                     >
                       <Icon name="arrow_forward" size={17} />
                       Proceed Now

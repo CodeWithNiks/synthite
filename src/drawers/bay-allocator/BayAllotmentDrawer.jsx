@@ -1,13 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { formatDate, formatDateTime, formatTime } from '../../utils/dateFormat';
 import { BaseDrawer } from '../common/BaseDrawer';
-import { PoNumberBadge } from '../../components/common/PoNumberBadge';
+import { InvoiceRefBadges } from '../../components/common/PoNumberBadge';
 import { CustomDatePicker } from '../../components/common/CustomDatePicker';
 import { Icon } from '../../components/common/Icon';
 import { SearchableSelect } from '../../components/common/SearchableSelect';
 import { useToast } from '../../components/common/Toast';
 import { BAY_MASTER } from '../../models/vehicleRegistrationModel';
 import { vehicleRegistrationService } from '../../services/vehicleRegistrationService';
+import { formatQuantityKg } from '../../utils/quantity';
 
 function getTodayISO() {
   return new Date().toISOString().slice(0, 10);
@@ -147,7 +148,7 @@ export function BayAllotmentDrawer({
                 {record.txnNumber}
               </span>
             </div>
-            <PoNumberBadge invoice={activeInvoice} />
+            <InvoiceRefBadges invoice={activeInvoice} />
             <div className="text-body-sm text-ink-secondary flex flex-wrap gap-x-4 gap-y-1">
               <span className="capitalize">
                 Reason: <strong className="text-ink-primary">{record.entryReason}</strong>
@@ -156,7 +157,7 @@ export function BayAllotmentDrawer({
                 <span>
                   Material:{' '}
                   <strong className="text-ink-primary">
-                    {activeInvoice.materialName} ({activeInvoice.quantity} {activeInvoice.unit})
+                    {activeInvoice.materialName} ({formatQuantityKg(activeInvoice.quantity, activeInvoice.unit)})
                   </strong>
                 </span>
               )}

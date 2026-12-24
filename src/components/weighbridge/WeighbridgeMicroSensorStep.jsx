@@ -12,7 +12,7 @@ const MICRO_OVERRIDE_REASONS = [
   { value: 'other', label: 'Other (Specify)' },
 ];
 
-export function WeighbridgeMicroSensorStep({ record, onNext }) {
+export function WeighbridgeMicroSensorStep({ record, onNext, onRestart }) {
   const { showToast } = useToast();
   const { verifyFingerprint } = useFingerprint();
   const { showResult } = useResultPopup();
@@ -151,25 +151,25 @@ export function WeighbridgeMicroSensorStep({ record, onNext }) {
       <div className="shrink-0 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <div
-            className={`h-9 px-3.5 border inline-flex items-center gap-2 font-mono text-mono-sm font-bold ${
+            className={`h-7 px-2.5 border inline-flex items-center gap-1.5 font-mono text-[11.5px] font-bold uppercase tracking-wide ${
               isMicroOk
-                ? 'bg-[#16A34A] text-white border-[#16A34A]'
-                : 'bg-[#DC2626] text-white border-[#DC2626]'
+                ? 'bg-[#16A34A] text-white border-[#15803D]'
+                : 'bg-[#DC2626] text-white border-[#B91C1C]'
             }`}
           >
-            <Icon name={isMicroOk ? 'check_circle' : 'error'} size={17} />
+            <Icon name={isMicroOk ? 'check_circle' : 'error'} size={14} />
             <span>Micro Sensor: {microStatus}</span>
           </div>
 
           {!isMicroOk && !microOverrideOpen && (
-            <span className="h-9 px-3 inline-flex items-center gap-1.5 bg-[#DC2626] text-white font-mono text-[11px] font-bold uppercase">
+            <span className="h-7 px-2.5 border inline-flex items-center gap-1.5 bg-[#DC2626] text-white border-[#B91C1C] font-mono text-[11.5px] font-bold uppercase">
               <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
               AUTO-SCANNING...
             </span>
           )}
 
           {isMicroOk && !microOverrideOpen && autoAdvanceSeconds !== null && (
-            <span className="h-9 px-3 inline-flex items-center border text-[12px] font-semibold bg-[#0D9488] text-white border-[#0D9488]">
+            <span className="h-7 px-2.5 inline-flex items-center border text-[11.5px] font-bold bg-[#0D9488] text-white border-[#0F766E]">
               Automatically proceeding in{' '}
               <strong className="font-mono ml-1">{autoAdvanceSeconds} sec</strong>
             </span>
@@ -177,11 +177,21 @@ export function WeighbridgeMicroSensorStep({ record, onNext }) {
         </div>
 
         <div className="flex items-center gap-2.5 ml-auto">
+          {onRestart && (
+            <button
+              type="button"
+              onClick={onRestart}
+              className="h-9 px-4 rounded-none bg-gradient-to-r from-[#6D28D9] to-[#A855F7] hover:from-[#5B21B6] hover:to-[#9333EA] text-white font-semibold text-body-sm inline-flex items-center gap-1.5 shadow-sm transition-colors shrink-0"
+            >
+              <Icon name="restart_alt" size={16} />
+              Restart New
+            </button>
+          )}
           <button
             type="button"
             onClick={handleProceedNow}
             disabled={!isMicroOk}
-            className="h-9 px-5 rounded-none bg-[#14B8A6] hover:bg-[#0D9488] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-body-sm inline-flex items-center gap-1.5"
+            className="h-9 px-5 rounded-none bg-[#14B8A6] hover:bg-[#0F766E] transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-body-sm inline-flex items-center gap-1.5"
           >
             <Icon name="arrow_forward" size={17} />
             Proceed Now
@@ -214,8 +224,8 @@ export function WeighbridgeMicroSensorStep({ record, onNext }) {
             </div>
 
             <span
-              className={`h-9 px-3.5 inline-flex items-center text-label-sm font-bold uppercase ${
-                isMicroOk ? 'bg-[#16A34A] text-white' : 'bg-[#DC2626] text-white'
+              className={`h-7 px-2.5 border inline-flex items-center text-[11.5px] font-bold uppercase ${
+                isMicroOk ? 'bg-[#16A34A] text-white border-[#15803D]' : 'bg-[#DC2626] text-white border-[#B91C1C]'
               }`}
             >
               {microStatus}

@@ -20,9 +20,15 @@ import {
 import { weighbridgeRecordsService } from '../../services/weighbridgeRecordsService';
 import { useFingerprint } from '../../components/common/FingerprintScanner';
 import { useResultPopup } from '../../components/common/ResultPopup';
-import { getInvoicePoNumber } from '../../models/vehicleRegistrationModel';
+import { getInvoiceNumber, getInvoicePoNumber } from '../../models/vehicleRegistrationModel';
+import { formatQuantityKg } from '../../utils/quantity';
+import { validateIndianPlate, VALIDATION_STATUS } from '../../utils/plateValidation';
 
 const ALLOCATION_WINDOW_MINUTES = 30;
+
+
+// A wrongly formatted vehicle number never passes verification (no auto-proceed).
+const isPlateFormatOk = (plate) => validateIndianPlate(plate).status === VALIDATION_STATUS.VALID;
 
 function evaluateWeighbridgeChecks(record) {
   if (!record) {
@@ -170,15 +176,6 @@ export function WeighbridgeTerminalPage({ session }) {
     setWeighmentSummary(null);
   };
 
-  const handleResumeLiveScan = () => {
-    setOcrCompleted(false);
-    setOcrPlateNumber('');
-    setPlateInput('');
-    setIsManualEdit(false);
-    setScanResult(null);
-    setAutoAdvanceSeconds(null);
-    setLiveCaptureActive(true);
-  };
 
   const handleToggleManualEdit = async () => {
     if (isManualEdit) {
@@ -214,7 +211,16 @@ export function WeighbridgeTerminalPage({ session }) {
     const matched = plantVehicles.find(
       (r) => (r.vehicleNumber || '').toUpperCase() === cleaned
     );
-    const checks = evaluateWeighbridgeChecks(matched);
+    const baseChecks = evaluateWeighbridgeChecks(matched);
+    const formatOk = isPlateFormatOk(cleaned);
+    const checks = formatOk
+      ? { ...baseChecks, formatOk: true }
+      : {
+          ...baseChecks,
+          formatOk: false,
+          canProceed: false,
+          statusMessage: 'Vehicle number format is wrong — correct it before proceeding.',
+        };
 
     setScanResult({
       plateNumber: cleaned,
@@ -249,7 +255,9 @@ export function WeighbridgeTerminalPage({ session }) {
     setIsScanning(true);
     try {
       const ocr = await vehicleRegistrationService.runDemoPlateOcr();
-      const okPool = plantVehicles.filter((v) => evaluateWeighbridgeChecks(v).statusOk);
+      const okPool = plantVehicles.filter(
+        (v) => evaluateWeighbridgeChecks(v).statusOk && isPlateFormatOk(v.vehicleNumber)
+      );
       const errPool = plantVehicles.filter((v) => !evaluateWeighbridgeChecks(v).statusOk);
       const isRetry = Boolean(scanResult);
       const shouldPass = Math.random() < (isRetry ? 0.9 : 0.8);
@@ -386,10 +394,10 @@ export function WeighbridgeTerminalPage({ session }) {
       microOverrideReason: scaleMeta.microOverrideReason || '',
       currentInvoice: activeInv
         ? {
-            invoiceNumber: activeInv.invoiceNumber || `INV-${rec.txnNumber}`,
+            invoiceNumber: getInvoiceNumber(activeInv),
             poNumber: getInvoicePoNumber(activeInv),
             materialName: activeInv.materialName || 'Raw Black Pepper',
-            quantity: `${activeInv.quantity || 0} ${activeInv.unit || 'KG'}`,
+            quantity: formatQuantityKg(activeInv.quantity || 0, activeInv.unit),
             supplier: activeInv.outsideCompany || 'Synthite Spice Extracts',
           }
         : undefined,
@@ -413,7 +421,7 @@ export function WeighbridgeTerminalPage({ session }) {
     <div className="h-screen overflow-hidden bg-surface text-ink-primary flex flex-col">
       <Navbar session={session} showWeighbridgeId />
 
-      <main className="flex-1 overflow-hidden p-4 lg:p-5 flex flex-col">
+      <main className="flex-1 min-w-0 overflow-hidden p-4 lg:p-5 flex flex-col">
         <div className="max-w-content w-full mx-auto flex-1 min-h-0 flex flex-col gap-4">
           {/* Step 1: Weighbridge Automatic AI Live Scan & Verification */}
           {activeStep === 'verify' && (
@@ -501,25 +509,25 @@ export function WeighbridgeTerminalPage({ session }) {
                   )}
                 </div>
 
-                {scanResult && !scanResult.checks.canProceed && (
-                  <button
-                    type="button"
-                    onClick={handleResumeLiveScan}
-                    className="shrink-0 w-full uws-btn-secondary rounded-none text-body-sm"
-                  >
-                    <Icon name="videocam" size={18} />
-                    Resume AI Live Capture
-                  </button>
-                )}
               </section>
 
               {/* Right: Vehicle Number Update + Verification Checks + Weighbridge Application */}
               <section className="lg:col-span-6 uws-card rounded-none p-4 flex flex-col gap-3 min-h-0">
-                <div className="flex items-center gap-2 border-b border-border-subtle pb-2.5 shrink-0">
-                  <Icon name="verified_user" size={19} className="text-primary" />
-                  <h2 className="font-display text-title-md text-ink-primary">
-                    Vehicle Verification
-                  </h2>
+                <div className="flex items-center justify-between gap-2 border-b border-border-subtle pb-2.5 shrink-0">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Icon name="verified_user" size={19} className="text-primary" />
+                    <h2 className="font-display text-title-md text-ink-primary truncate">
+                      Vehicle Verification
+                    </h2>
+                  </div>
+                  <button
+                  type="button"
+                  onClick={requestStartNewWeighbridge}
+                  className="h-9 px-4 rounded-none bg-gradient-to-r from-[#6D28D9] to-[#A855F7] hover:from-[#5B21B6] hover:to-[#9333EA] text-white font-semibold text-body-sm inline-flex items-center gap-1.5 shadow-sm transition-colors shrink-0"
+                >
+                  <Icon name="restart_alt" size={16} />
+                  Restart New
+                </button>
                 </div>
 
                 {/* Vehicle Number Input & Manual Update (moved to right side) */}
@@ -690,7 +698,7 @@ export function WeighbridgeTerminalPage({ session }) {
                         <button
                           type="button"
                           onClick={handleOpenWeighbridgeCapture}
-                          className="h-8 px-3 rounded-none bg-[#14B8A6] hover:bg-[#0D9488] dark:bg-white dark:hover:bg-[#E2E8F0] dark:text-[#0F766E] text-white font-semibold text-[12px] shrink-0"
+                          className="h-9 px-4 rounded-none bg-[#14B8A6] hover:bg-[#0F766E] transition-colors dark:bg-white dark:hover:bg-[#CCFBF1] dark:text-[#0F766E] text-white font-semibold text-body-sm shrink-0"
                         >
                           Proceed Now
                         </button>
@@ -698,10 +706,17 @@ export function WeighbridgeTerminalPage({ session }) {
                     ) : (
                       <div className="shrink-0 p-3 border text-body-sm font-medium flex items-center gap-2 bg-[#DC2626] text-white border-[#DC2626]">
                         <Icon name="info" size={18} className="shrink-0" />
-                        <span>
-                          Live scan failed verification. Use <strong>Edit Manually</strong> (override)
-                          above to correct the vehicle number or resume live capture.
-                        </span>
+                        {scanResult.checks.formatOk === false ? (
+                          <span>
+                            Vehicle number format is wrong. Use <strong>Edit Manually</strong> (override)
+                            above to correct the number — it cannot proceed until the format is valid.
+                          </span>
+                        ) : (
+                          <span>
+                            Live scan failed verification. Use <strong>Edit Manually</strong> (override)
+                            above to correct the vehicle number.
+                          </span>
+                        )}
                       </div>
                     )}
                   </div>
@@ -715,6 +730,7 @@ export function WeighbridgeTerminalPage({ session }) {
           {activeStep === 'cameras' && (
             <WeighbridgeApplicationStep
               record={scanResult?.record}
+              onRestart={requestStartNewWeighbridge}
               onComplete={(meta) => {
                 setCameraMeta(meta || {});
                 setActiveStep('micro');
@@ -726,6 +742,7 @@ export function WeighbridgeTerminalPage({ session }) {
           {activeStep === 'micro' && (
             <WeighbridgeMicroSensorStep
               record={scanResult?.record}
+              onRestart={requestStartNewWeighbridge}
               onNext={(meta) => {
                 setMicroMeta(meta || {});
                 setActiveStep('weighbridge');
@@ -740,6 +757,7 @@ export function WeighbridgeTerminalPage({ session }) {
               session={session}
               microMeta={microMeta}
               onDiscard={handleStartNewWeighbridge}
+              onRestart={requestStartNewWeighbridge}
               onNext={handleCompleteScaleWeight}
             />
           )}
@@ -754,6 +772,7 @@ export function WeighbridgeTerminalPage({ session }) {
               reconciliation={weighmentSummary?.reconciliation}
               session={session}
               onReset={handleStartNewWeighbridge}
+              onRestart={requestStartNewWeighbridge}
             />
           )}
         </div>

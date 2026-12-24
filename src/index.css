@@ -538,3 +538,52 @@
     padding: 40px 16px;
   }
 }
+
+/* ── Login blueprint truck hero (LoginTruckHero) ───────────────────────── */
+.uws-blueprint {
+  background-color: #0B3B7A;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.16) 1px, transparent 1px),
+    linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+}
+.uws-blueprint .bp-line { fill: none; stroke: #FFFFFF; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.uws-blueprint .bp-thin { stroke-width: 1.4; }
+.uws-blueprint .bp-faint { stroke-width: 1; stroke: rgba(255, 255, 255, 0.55); }
+.uws-blueprint .bp-soft { fill: rgba(255, 255, 255, 0.06); }
+.uws-blueprint .bp-solid { fill: #0B3B7A; }
+.uws-blueprint .bp-fill { fill: #FFFFFF; stroke: none; }
+.uws-blueprint .bp-light { fill: rgba(255, 255, 255, 0.85); }
+.uws-blueprint .bp-tread { fill: none; stroke: rgba(255, 255, 255, 0.6); stroke-width: 4; stroke-dasharray: 2 4; }
+.uws-blueprint .bp-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: bpDraw 2.2s ease-out 0.2s forwards; }
+.uws-blueprint .bp-fade { opacity: 0; animation: bpFadeIn 0.9s ease-out 0.1s forwards; }
+.uws-blueprint .bp-truck { animation: bpRollIn 1.6s cubic-bezier(0.22, 1, 0.36, 1) both, bpBob 0.9s ease-in-out 1.8s infinite; }
+.uws-blueprint .bp-wheel { transform-box: fill-box; transform-origin: center; animation: bpSpin 1.1s linear infinite; }
+.uws-blueprint .bp-road { stroke: rgba(255, 255, 255, 0.7); stroke-width: 2; stroke-dasharray: 26 18; animation: bpRoad 0.9s linear infinite; }
+.uws-blueprint .bp-speed line { animation: bpSpeed 0.9s ease-in-out infinite; }
+.uws-blueprint .bp-speed line:nth-child(2) { animation-delay: 0.2s; }
+.uws-blueprint .bp-speed line:nth-child(3) { animation-delay: 0.4s; }
+.uws-blueprint .bp-smoke circle { fill: rgba(255, 255, 255, 0.35); stroke: rgba(255, 255, 255, 0.7); stroke-width: 1; transform-box: fill-box; transform-origin: center; opacity: 0; animation: bpSmoke 2.4s ease-out infinite; }
+.uws-blueprint .bp-smoke circle:nth-child(2) { animation-delay: 0.6s; }
+.uws-blueprint .bp-smoke circle:nth-child(3) { animation-delay: 1.2s; }
+.uws-blueprint .bp-smoke circle:nth-child(4) { animation-delay: 1.8s; }
+
+@keyframes bpDraw { to { stroke-dashoffset: 0; } }
+@keyframes bpFadeIn { to { opacity: 1; } }
+@keyframes bpRollIn { from { transform: translateX(-60px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+@keyframes bpBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.5px); } }
+@keyframes bpSpin { to { transform: rotate(360deg); } }
+@keyframes bpRoad { to { stroke-dashoffset: 44; } }
+@keyframes bpSpeed { 0%, 100% { opacity: 0.2; transform: translateX(6px); } 50% { opacity: 1; transform: translateX(0); } }
+@keyframes bpSmoke {
+  0% { transform: translate(0, 0) scale(0.4); opacity: 0; }
+  15% { opacity: 0.9; }
+  100% { transform: translate(-46px, -34px) scale(2.4); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .uws-blueprint *, .uws-blueprint .bp-truck { animation: none !important; opacity: 1 !important; stroke-dashoffset: 0 !important; }
+  .uws-blueprint .bp-smoke { display: none; }
+}

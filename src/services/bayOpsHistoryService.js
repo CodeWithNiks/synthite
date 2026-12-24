@@ -1,4 +1,36 @@
-const BAY_OPS_HISTORY_KEY = 'synthite_uws_bay_ops_history_v1';
+import { deriveSeedInvoiceNumber, deriveSeedPoNumber } from '../models/vehicleRegistrationModel';
+import { getDemoBayEntries } from '../utils/demoBayOperations';
+
+const BAY_OPS_HISTORY_KEY = 'synthite_uws_bay_ops_history_v2';
+
+// PO number and invoice number are separate fields; older records get stable demo values.
+function withInvoiceRefs(item) {
+  const key = item.id || item.txnNumber || '';
+  return {
+    ...item,
+    poNumber: item.poNumber && item.poNumber !== '—' ? item.poNumber : deriveSeedPoNumber(key),
+    invoiceNumber:
+      item.invoiceNumber && item.invoiceNumber !== '—' ? item.invoiceNumber : deriveSeedInvoiceNumber(key),
+  };
+}
+
+// Bay entries have only two statuses: BAY IN (vehicle at the bay) or BAY OUT (left the bay).
+// Legacy COMPLETED / REJECTED records become BAY OUT; rejected ones keep productRejected.
+export function normalizeBayStatus(item) {
+  if (item.bayStatus === 'BAY IN') return item;
+  const wasRejected = item.bayStatus === 'REJECTED' || item.productRejected;
+  return {
+    ...item,
+    bayStatus: 'BAY OUT',
+    productRejected: Boolean(wasRejected),
+    bayOutAt: item.bayOutAt || item.enteredAt,
+  };
+}
+
+/** Normal Bay vs Special Micro-weighment label for a bay entry. */
+export function getBayTypeLabel(item) {
+  return item?.specialMicroWeighment ? 'Special Micro-weighment' : 'Normal Bay';
+}
 
 function seedBayOpsHistory() {
   const today = new Date().toISOString().slice(0, 10);
@@ -58,11 +90,17 @@ function seedBayOpsHistory() {
       poNumber: 'PO-2026-71014',
       materialName: 'Nutmeg Whole',
     },
+    ...getDemoBayEntries(),
   ];
 }
 
 export const bayOpsHistoryService = {
   getAll(bayId) {
+    try {
+      localStorage.removeItem('synthite_uws_bay_ops_history_v1');
+    } catch {
+      // ignore
+    }
     let list;
     try {
       const raw = localStorage.getItem(BAY_OPS_HISTORY_KEY);
@@ -78,8 +116,11 @@ export const bayOpsHistoryService = {
         // Ignore storage quota errors
       }
     }
+    list = list.map((item) => normalizeBayStatus(withInvoiceRefs(item)));
     if (!bayId) return list;
-    return list.filter((item) => item.bayId === bayId);
+    // Same bay whatever the id format (Bay 01 / BAY-01 / BAY-001)
+    const num = (v) => { const m = String(v || '').match(/(\d+)/); return m ? Number(m[1]) : null; };
+    return list.filter((item) => num(item.bayId) !== null && num(item.bayId) === num(bayId));
   },
 
   getById(id) {
@@ -101,5 +142,16 @@ export const bayOpsHistoryService = {
       // Ignore storage quota errors
     }
     return record;
+  },
+
+  /** Merges a patch into one bay entry and persists the whole list. */
+  updateEntry(id, patch) {
+    const updated = this.getAll().map((item) => (item.id === id ? { ...item, ...patch } : item));
+    try {
+      localStorage.setItem(BAY_OPS_HISTORY_KEY, JSON.stringify(updated));
+    } catch {
+      // Ignore storage quota errors
+    }
+    return updated.find((item) => item.id === id) || null;
   },
 };

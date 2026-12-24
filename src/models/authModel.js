@@ -36,6 +36,7 @@ export function createUserSession(payload = {}) {
     plantName: payload.plantName || PLANT_LOCATIONS[0].name,
     shiftId: payload.shiftId || SHIFT_CODES[0].id,
     terminalId: payload.terminalId || 'WB-TERM-04',
+    assignedBayId: payload.assignedBayId || '',
     authenticatedAt: payload.authenticatedAt || new Date().toISOString(),
   };
 }

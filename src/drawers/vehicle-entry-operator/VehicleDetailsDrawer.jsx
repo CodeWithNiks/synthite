@@ -3,7 +3,8 @@ import { formatDate } from '../../utils/dateFormat';
 import { BaseDrawer } from '../common/BaseDrawer';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { INSIDE_COMPANIES } from '../../models/vehicleRegistrationModel';
-import { PoNumberBadge } from '../../components/common/PoNumberBadge';
+import { InvoiceRefBadges } from '../../components/common/PoNumberBadge';
+import { formatQuantityKg } from '../../utils/quantity';
 
 export function VehicleDetailsDrawer({ record: activeRecord, onClose }) {
   // Keep the last record so the drawer content stays visible while it slides out.
@@ -107,15 +108,15 @@ export function VehicleDetailsDrawer({ record: activeRecord, onClose }) {
                       <span className="font-mono text-mono-sm font-semibold text-primary">
                         INVOICE #{idx + 1}
                       </span>
-                      <PoNumberBadge invoice={inv} />
+                      <InvoiceRefBadges invoice={inv} />
                     </div>
                     <div>
-                      <span className="text-ink-secondary">Inside Company: </span>
+                      <span className="text-ink-secondary">Serving Company: </span>
                       <span className="text-ink-primary">{insideLabel}</span>
                     </div>
                     {inv.outsideCompany && (
                       <div>
-                        <span className="text-ink-secondary">Outside Company: </span>
+                        <span className="text-ink-secondary">Vendor Company: </span>
                         <span className="text-ink-primary">{inv.outsideCompany}</span>
                       </div>
                     )}
@@ -123,7 +124,7 @@ export function VehicleDetailsDrawer({ record: activeRecord, onClose }) {
                       <div>
                         <span className="text-ink-secondary">Material: </span>
                         <span className="text-ink-primary">
-                          {inv.materialName} ({inv.quantity} {inv.unit})
+                          {inv.materialName} ({formatQuantityKg(inv.quantity, inv.unit)})
                         </span>
                       </div>
                     )}

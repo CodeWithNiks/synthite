@@ -23,7 +23,7 @@ export function AdminDashboardPage({ session }) {
           onToggleDrawer={() => setIsDrawerOpen((v) => !v)}
         />
 
-        <main className="flex-1 overflow-y-auto p-4 lg:p-6 flex flex-col">
+        <main className="flex-1 min-w-0 overflow-y-auto p-4 lg:p-6 flex flex-col">
           <div className="max-w-content w-full mx-auto flex-1 flex flex-col">
             <UnderDevelopment title="Dashboard" />
           </div>

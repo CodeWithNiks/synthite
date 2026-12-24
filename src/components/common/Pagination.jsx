@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 import { SearchableSelect } from './SearchableSelect';
 
@@ -164,7 +165,7 @@ export function Pagination({
       </div>
 
       {/* Simple Jump-to-Page Modal */}
-      {jumpOpen && (
+      {jumpOpen && createPortal(
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
           role="dialog"
@@ -222,7 +223,8 @@ export function Pagination({
               </div>
             </div>
           </form>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );

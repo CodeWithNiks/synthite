@@ -12,7 +12,7 @@ import { useDrawerState } from '../../hooks/useDrawerState';
 import { INSIDE_COMPANIES } from '../../models/vehicleRegistrationModel';
 import { vehicleRegistrationService } from '../../services/vehicleRegistrationService';
 import { BAY_ALLOCATOR_NAV } from './bayAllocatorNav';
-import { PoNumberBadge } from '../../components/common/PoNumberBadge';
+import { InvoiceRefBadges } from '../../components/common/PoNumberBadge';
 import {
   BAY_ALLOCATOR_STATUS_PILLS,
   getAllocationHistory,
@@ -20,6 +20,7 @@ import {
   getBayAllocatorStatus,
   getEntryTime,
 } from './bayAllocatorHelpers';
+import { formatQuantityKg } from '../../utils/quantity';
 
 export function BayAllocatorDetailPage({ session }) {
   const { id } = useParams();
@@ -72,7 +73,7 @@ export function BayAllocatorDetailPage({ session }) {
           onToggleDrawer={() => setIsDrawerOpen((v) => !v)}
         />
 
-        <main className="flex-1 overflow-y-auto p-4 lg:p-6">
+        <main className="flex-1 min-w-0 overflow-y-auto p-4 lg:p-6">
           <div className="max-w-content mx-auto space-y-4">
             {/* Top Bar */}
             <div className="uws-card rounded-none p-4 flex flex-wrap items-center justify-between gap-3">
@@ -521,7 +522,7 @@ export function BayAllocatorDetailPage({ session }) {
                                   <span className="font-mono text-mono-md font-bold text-primary">
                                     INVOICE #{invoiceIndex + 1}
                                   </span>
-                                  <PoNumberBadge invoice={inv} />
+                                  <InvoiceRefBadges invoice={inv} />
                                   {inv.materialName && (
                                     <span className="text-body-sm font-bold text-ink-primary">
                                       {inv.materialName}
@@ -532,7 +533,7 @@ export function BayAllocatorDetailPage({ session }) {
                                 <div className="p-4 space-y-3">
                                   <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-body-sm">
                                     <div>
-                                      <dt className="text-ink-secondary">Inside Company</dt>
+                                      <dt className="text-ink-secondary">Serving Company</dt>
                                       <dd className="text-ink-primary font-medium mt-0.5">
                                         {insideLabel || '—'}
                                       </dd>
@@ -540,7 +541,7 @@ export function BayAllocatorDetailPage({ session }) {
 
                                     {inv.outsideCompany && (
                                       <div>
-                                        <dt className="text-ink-secondary">Outside Company</dt>
+                                        <dt className="text-ink-secondary">Vendor Company</dt>
                                         <dd className="text-ink-primary font-medium mt-0.5">
                                           {inv.outsideCompany}
                                         </dd>
@@ -560,7 +561,7 @@ export function BayAllocatorDetailPage({ session }) {
                                       <div>
                                         <dt className="text-ink-secondary">Quantity</dt>
                                         <dd className="font-mono text-ink-primary font-medium mt-0.5">
-                                          {inv.quantity} {inv.unit}
+                                          {formatQuantityKg(inv.quantity, inv.unit)}
                                         </dd>
                                       </div>
                                     )}

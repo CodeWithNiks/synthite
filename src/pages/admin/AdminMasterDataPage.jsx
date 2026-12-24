@@ -32,10 +32,10 @@ export function AdminMasterDataPage({ session }) {
           onToggleDrawer={() => setIsDrawerOpen((v) => !v)}
         />
 
-        <main className="flex-1 overflow-y-auto p-4 lg:p-6">
+        <main className="flex-1 min-w-0 overflow-y-auto p-4 lg:p-6">
           <div className="max-w-content w-full mx-auto space-y-4">
-            {/* Two Button-Shaped Tabs at Top Left (no header container) */}
-            <div className="flex flex-wrap items-center gap-2">
+            {/* Header Card — button-shaped tabs */}
+            <div className="uws-card rounded-none p-3 flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => setActiveTab('vehicle_types')}

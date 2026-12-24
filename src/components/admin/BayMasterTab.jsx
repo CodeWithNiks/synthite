@@ -9,6 +9,15 @@ import { SummaryKpiStrip } from '../common/SummaryKpiStrip';
 import { useToast } from '../common/Toast';
 import { FilterBar, FilterSearchInput } from '../common/FilterBar';
 import { DataTable, ActiveStatusCell } from '../common/DataTable';
+import { sortRows } from '../../utils/sortRows';
+
+const SORT_OPTIONS = [
+  { value: 'default', label: 'Bay ID (Ascending)' },
+  { value: 'bay_desc', label: 'Bay ID (Descending)', get: (r) => r.bayId, dir: 'desc' },
+  { value: 'name_asc', label: 'Bay Name (A–Z)', get: (r) => r.bayName, dir: 'asc' },
+  { value: 'name_desc', label: 'Bay Name (Z–A)', get: (r) => r.bayName, dir: 'desc' },
+  { value: 'active', label: 'Active First', get: (r) => Boolean(r.active), dir: 'asc' },
+];
 
 const STATUS_OPTIONS = [
   { value: 'active', label: 'Active' },
@@ -52,6 +61,7 @@ export function BayMasterTab({ session }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [microFilter, setMicroFilter] = useState('');
+  const [sortBy, setSortBy] = useState(SORT_OPTIONS[0].value);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [pendingToggle, setPendingToggle] = useState(null);
@@ -80,10 +90,11 @@ export function BayMasterTab({ session }) {
     });
   }, [bays, searchQuery, statusFilter, microFilter]);
 
+  const sortedRows = useMemo(() => sortRows(filteredBays, sortBy, SORT_OPTIONS), [filteredBays, sortBy]);
   const paginatedBays = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
-    return filteredBays.slice(start, start + pageSize);
-  }, [filteredBays, currentPage, pageSize]);
+    return sortedRows.slice(start, start + pageSize);
+  }, [sortedRows, currentPage, pageSize]);
 
   const handleRequestToggleActive = (bay, nextVal) => {
     setPendingToggle({
@@ -157,7 +168,14 @@ export function BayMasterTab({ session }) {
       />
 
       {/* Filters Bar */}
-      <FilterBar columnsClass="sm:grid-cols-3">
+      <FilterBar
+    sortOptions={SORT_OPTIONS}
+    sortValue={sortBy}
+    onSortChange={(v) => {
+      setSortBy(v);
+      setCurrentPage(1);
+    }}
+  >
         <FilterSearchInput
           value={searchQuery}
           onChange={(v) => {

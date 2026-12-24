@@ -74,7 +74,9 @@ export function DriverStep({ plateNumber, data, onChange, onReset, onGoToReentry
   const handleSelectDropdownDriver = (driver) => {
     suppressNextSearchRef.current = true;
     handleApplyMatch(driver);
-    setSearchQuery(`${driver.driverName}${driver.driverPhone ? ` (${driver.driverPhone})` : ''}`);
+    // Picking a driver only fills the driver details below; the search bar is cleared.
+    setSearchQuery('');
+    setSearchResults([]);
     setDropdownOpen(false);
   };
 
@@ -131,7 +133,7 @@ export function DriverStep({ plateNumber, data, onChange, onReset, onGoToReentry
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-4">
         <div className="flex items-center gap-3">
           <h2 className="font-display text-headline-md text-ink-primary">Driver Details</h2>
-          <span className="font-mono text-mono-sm font-bold px-2.5 py-1 border bg-[#2563EB] text-white border-[#2563EB]">
+          <span className="uws-pill font-mono bg-[#2563EB] text-white border-[#2563EB]">
             VEHICLE: {plateNumber}
           </span>
         </div>
@@ -168,7 +170,7 @@ export function DriverStep({ plateNumber, data, onChange, onReset, onGoToReentry
           <button
             type="button"
             onClick={() => handleApplyMatch(previousVisitMatch)}
-            className="h-9 px-3 rounded-none bg-[#0F3D7A] hover:bg-[#164A8E] text-white dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] dark:text-white font-semibold text-body-sm inline-flex items-center justify-center transition-colors"
+            className="h-9 px-4 rounded-none bg-white hover:bg-white/90 text-[#1D4ED8] border border-white font-semibold text-body-sm inline-flex items-center justify-center transition-colors shrink-0"
           >
             Auto-Populate Driver
           </button>
@@ -253,11 +255,6 @@ export function DriverStep({ plateNumber, data, onChange, onReset, onGoToReentry
                               <span className="text-body-sm font-semibold text-ink-primary truncate">
                                 {driver.driverName || 'Unnamed Driver'}
                               </span>
-                              {driver.isLocalDriver && (
-                                <span className="uws-pill shrink-0 bg-[#16A34A] text-white">
-                                  Local
-                                </span>
-                              )}
                             </div>
                             <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11.5px] font-mono text-ink-secondary mt-0.5">
                               <span>{driver.driverPhone || 'No phone'}</span>
@@ -267,7 +264,7 @@ export function DriverStep({ plateNumber, data, onChange, onReset, onGoToReentry
                           </div>
                         </div>
                         {driver.vehicleNumber && (
-                          <span className="font-mono text-[11px] font-semibold px-2 py-0.5 bg-slate-100 dark:bg-slate-800 text-ink-secondary border border-border-subtle shrink-0">
+                          <span className="uws-pill font-mono bg-[#2563EB] text-white border-[#2563EB]">
                             {driver.vehicleNumber}
                           </span>
                         )}

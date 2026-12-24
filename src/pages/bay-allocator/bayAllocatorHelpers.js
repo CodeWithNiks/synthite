@@ -1,4 +1,4 @@
-import { getInvoicePoNumber } from '../../models/vehicleRegistrationModel';
+import { getInvoiceNumber, getInvoicePoNumber } from '../../models/vehicleRegistrationModel';
 
 export const BAY_ALLOCATOR_STATUS_PILLS = {
   'AWAITING ALLOTMENT': 'bg-[#D97706] text-white border-[#D97706]',
@@ -233,6 +233,7 @@ export function expandBayAllocatorEntries(records) {
       const allottedId = getAllottedId(rec, idx, allocatorStatus);
       const entryTime = getEntryTime(rec, inv);
       const poNumber = inv ? getInvoicePoNumber(inv) || '—' : '—';
+      const invoiceNumber = inv ? getInvoiceNumber(inv) || '—' : '—';
       rows.push({
         ...rec,
         rowKey: `${rec.id}-inv-${idx}`,
@@ -242,6 +243,7 @@ export function expandBayAllocatorEntries(records) {
         allottedId,
         entryTime,
         poNumber,
+        invoiceNumber,
       });
     });
   });

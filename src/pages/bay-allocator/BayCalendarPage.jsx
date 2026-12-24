@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { formatDateTime, formatTime } from '../../utils/dateFormat';
-import { PoNumberBadge } from '../../components/common/PoNumberBadge';
+import { InvoiceRefBadges } from '../../components/common/PoNumberBadge';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CustomDatePicker } from '../../components/common/CustomDatePicker';
 import { Icon } from '../../components/common/Icon';
@@ -136,7 +137,7 @@ export function BayCalendarPage({ session }) {
           onToggleDrawer={() => setIsDrawerOpen((v) => !v)}
         />
 
-        <main className="flex-1 overflow-y-auto p-4 lg:p-6">
+        <main className="flex-1 min-w-0 overflow-y-auto p-4 lg:p-6">
           <div className="max-w-content mx-auto space-y-4">
             {/* Toolbar */}
             <div className="uws-card rounded-none p-4 flex flex-wrap items-center justify-between gap-3">
@@ -266,7 +267,7 @@ export function BayCalendarPage({ session }) {
       </div>
 
       {/* Vehicle Picker Modal when clicking future slot without pre-selected vehicle */}
-      {slotPickerState.isOpen && (
+      {slotPickerState.isOpen && createPortal(
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
           role="dialog"
@@ -312,14 +313,15 @@ export function BayCalendarPage({ session }) {
                     <div className="text-body-sm text-ink-secondary capitalize">
                       {v.entryReason} · {(v.invoices?.[0]?.materialName) || '—'}
                     </div>
-                    <PoNumberBadge invoice={v.invoices?.[0]} className="mt-0.5" />
+                    <InvoiceRefBadges invoice={v.invoices?.[0]} className="mt-0.5" />
                   </div>
                   <Icon name="arrow_forward" size={18} className="text-primary" />
                 </button>
               ))}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Allotment Drawer */}

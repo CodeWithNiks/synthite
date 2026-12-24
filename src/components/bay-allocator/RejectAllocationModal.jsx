@@ -87,7 +87,7 @@ export function RejectAllocationModal({
           {vehicleNumber && (
             <div className="flex items-center justify-between gap-2 text-body-sm">
               <span className="text-ink-secondary">Vehicle Number</span>
-              <span className="inline-block bg-[#FACC15] text-[#0F172A] border border-[#0F172A] px-2.5 py-0.5 font-mono text-mono-sm font-bold tracking-wider">
+              <span className="uws-pill bg-[#FACC15] text-[#0F172A] border-[#0F172A] font-mono">
                 {vehicleNumber}
               </span>
             </div>

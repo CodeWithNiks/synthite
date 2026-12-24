@@ -10,7 +10,7 @@ export function OperatorHomePage({ session }) {
     <div className="min-h-screen lg:h-screen lg:overflow-hidden bg-surface text-ink-primary flex flex-col">
       <Navbar session={session} />
 
-      <main className="flex-1 min-h-0 flex items-center justify-center p-4 lg:p-6">
+      <main className="flex-1 min-w-0 min-h-0 flex items-center justify-center p-4 lg:p-6">
         <div className="text-center space-y-5">
           <h1 className="font-display text-headline-lg text-ink-primary">
             Vehicle Entry Operator

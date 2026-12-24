@@ -4,9 +4,10 @@ import { useLocation, useNavigate, useParams, useSearchParams } from 'react-rout
 import { Icon } from '../../components/common/Icon';
 import { ImagePreviewModal } from '../../components/common/ImagePreviewModal';
 import { Navbar } from '../../components/common/Navbar';
-import { INSIDE_COMPANIES } from '../../models/vehicleRegistrationModel';
+import { INSIDE_COMPANIES, getInvoiceNumber, getInvoicePoNumber } from '../../models/vehicleRegistrationModel';
 import { vehicleRegistrationService } from '../../services/vehicleRegistrationService';
-import { PoNumberBadge } from '../../components/common/PoNumberBadge';
+import { InvoiceRefBadges } from '../../components/common/PoNumberBadge';
+import { formatQuantityKg } from '../../utils/quantity';
 
 export function VehicleDetailPage({ session }) {
   const { id } = useParams();
@@ -61,7 +62,7 @@ export function VehicleDetailPage({ session }) {
     <div className="min-h-screen bg-surface text-ink-primary flex flex-col">
       <Navbar session={session} />
 
-      <main className="flex-1 p-3 sm:p-4 lg:p-6">
+      <main className="flex-1 min-w-0 p-3 sm:p-4 lg:p-6">
         <div className="max-w-content mx-auto space-y-4">
             {/* Top Bar — Transaction Header */}
             <div className="uws-card rounded-none p-4 flex flex-wrap items-center justify-between gap-3">
@@ -370,7 +371,7 @@ export function VehicleDetailPage({ session }) {
                                   <span className="font-mono text-mono-md font-bold text-primary dark:text-primary-tint">
                                     INVOICE #{displayIndex}
                                   </span>
-                                  <PoNumberBadge invoice={inv} />
+                                  <InvoiceRefBadges invoice={inv} />
                                   {inv.materialName && (
                                     <span className="text-body-sm font-bold text-ink-primary">
                                       {inv.materialName}
@@ -391,7 +392,7 @@ export function VehicleDetailPage({ session }) {
                                   <span className="font-mono text-mono-md font-bold text-primary dark:text-primary-tint">
                                     INVOICE #{displayIndex}
                                   </span>
-                                  <PoNumberBadge invoice={inv} />
+                                  <InvoiceRefBadges invoice={inv} />
                                   {inv.materialName && (
                                     <span className="text-body-sm font-bold text-ink-primary">
                                       {inv.materialName}
@@ -405,7 +406,19 @@ export function VehicleDetailPage({ session }) {
                             <div className={`px-4 pb-4 pt-2 space-y-3 ${showAccordion ? 'border-t border-border-subtle' : ''}`}>
                               <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-body-sm pt-2">
                                 <div>
-                                  <dt className="text-ink-secondary">Inside Company</dt>
+                                  <dt className="text-ink-secondary">PO Number</dt>
+                                  <dd className="font-mono font-semibold text-ink-primary mt-0.5">
+                                    {getInvoicePoNumber(inv) || '—'}
+                                  </dd>
+                                </div>
+                                <div>
+                                  <dt className="text-ink-secondary">Invoice Number</dt>
+                                  <dd className="font-mono font-semibold text-ink-primary mt-0.5">
+                                    {getInvoiceNumber(inv) || '—'}
+                                  </dd>
+                                </div>
+                                <div>
+                                  <dt className="text-ink-secondary">Serving Company</dt>
                                   <dd className="text-ink-primary font-medium mt-0.5">
                                     {insideLabel || '—'}
                                   </dd>
@@ -413,7 +426,7 @@ export function VehicleDetailPage({ session }) {
 
                                 {inv.outsideCompany && (
                                   <div>
-                                    <dt className="text-ink-secondary">Outside Company</dt>
+                                    <dt className="text-ink-secondary">Vendor Company</dt>
                                     <dd className="text-ink-primary font-medium mt-0.5">
                                       {inv.outsideCompany}
                                     </dd>
@@ -433,7 +446,7 @@ export function VehicleDetailPage({ session }) {
                                   <div>
                                     <dt className="text-ink-secondary">Quantity</dt>
                                     <dd className="font-mono text-ink-primary font-medium mt-0.5">
-                                      {inv.quantity} {inv.unit}
+                                      {formatQuantityKg(inv.quantity, inv.unit)}
                                     </dd>
                                   </div>
                                 )}
@@ -462,9 +475,17 @@ export function VehicleDetailPage({ session }) {
                                   </div>
                                   {inv.ocrData.poNumber && inv.ocrData.poNumber !== inv.poNumber && (
                                     <div>
-                                      <span className="text-ink-secondary">Scanned Invoice: </span>
+                                      <span className="text-ink-secondary">Scanned PO Number: </span>
                                       <span className="font-mono text-ink-primary">
                                         {inv.ocrData.poNumber}
+                                      </span>
+                                    </div>
+                                  )}
+                                  {inv.ocrData.invoiceNumber && inv.ocrData.invoiceNumber !== inv.invoiceNumber && (
+                                    <div>
+                                      <span className="text-ink-secondary">Scanned Invoice Number: </span>
+                                      <span className="font-mono text-ink-primary">
+                                        {inv.ocrData.invoiceNumber}
                                       </span>
                                     </div>
                                   )}

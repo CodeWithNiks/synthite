@@ -111,7 +111,7 @@ export function MainEntryGateDetailPage({ session }) {
     <div className="min-h-screen bg-surface text-ink-primary flex flex-col">
       <Navbar session={session} />
 
-      <main className="flex-1 p-3 sm:p-4 lg:p-6">
+      <main className="flex-1 min-w-0 p-3 sm:p-4 lg:p-6">
         <div className="max-w-content mx-auto space-y-4">
           {/* Top Bar */}
           <div className="uws-card rounded-none p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
@@ -464,42 +464,42 @@ export function MainEntryGateDetailPage({ session }) {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="space-y-1">
                         <div className="text-label-sm uppercase text-ink-secondary font-semibold">
-                          Main Gate Entry Photo
+                          Gate Entry Photo
                         </div>
                         <button
                           type="button"
                           onClick={() =>
                             setPreviewImage({
                               src: gateEntryImage,
-                              title: `Main Gate Entry Photo — ${record.plateNumber}`,
+                              title: `Gate Entry Photo — ${record.plateNumber}`,
                             })
                           }
                           className="block w-full focus:outline-none hover:opacity-90 transition-opacity cursor-pointer border border-border-subtle bg-surface"
                         >
                           <img
                             src={gateEntryImage}
-                            alt="Main gate entry capture"
+                            alt="Gate entry capture"
                             className="w-full h-36 object-cover"
                           />
                         </button>
                       </div>
                       <div className="space-y-1">
                         <div className="text-label-sm uppercase text-ink-secondary font-semibold">
-                          Main Gate Plate Scan
+                          Gate Plate Scan
                         </div>
                         <button
                           type="button"
                           onClick={() =>
                             setPreviewImage({
                               src: plateImage,
-                              title: `Main Gate Plate Scan — ${record.ocrPlateNumber || record.plateNumber}`,
+                              title: `Gate Plate Scan — ${record.ocrPlateNumber || record.plateNumber}`,
                             })
                           }
                           className="block w-full focus:outline-none hover:opacity-90 transition-opacity cursor-pointer border border-border-subtle bg-ink-primary"
                         >
                           <img
                             src={plateImage}
-                            alt="Main gate plate scan"
+                            alt="Gate plate scan"
                             className="w-full h-36 object-contain"
                           />
                         </button>
@@ -514,7 +514,7 @@ export function MainEntryGateDetailPage({ session }) {
                         </div>
                         <div className="text-body-sm text-ink-primary">
                           {isRejected
-                            ? record.rejectReason || record.overrideReason || 'Vehicle rejected at main gate.'
+                            ? record.rejectReason || record.overrideReason || 'Vehicle rejected at gate entry.'
                             : record.overrideReason}
                         </div>
                       </div>
@@ -976,7 +976,7 @@ export function MainEntryGateDetailPage({ session }) {
                                           href={`/main-entry-gate/history/${item.id}`}
                                           target="_blank"
                                           rel="noopener noreferrer"
-                                          className="h-8 w-8 border border-border-subtle bg-surface-bright hover:bg-secondary-container inline-flex items-center justify-center text-primary"
+                                          className="h-8 w-8 hover:text-primary-container transition-colors inline-flex items-center justify-center text-primary"
                                           title="Open in New Tab"
                                           aria-label={`Open ${item.id} in new tab`}
                                         >

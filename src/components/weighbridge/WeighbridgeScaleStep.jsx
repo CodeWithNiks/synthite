@@ -6,7 +6,7 @@ import { Icon } from '../common/Icon';
 import { SearchableSelect } from '../common/SearchableSelect';
 import { useToast } from '../common/Toast';
 import { useFingerprint } from '../common/FingerprintScanner';
-import { PoNumberBadge } from '../common/PoNumberBadge';
+import { InvoiceRefBadges } from '../common/PoNumberBadge';
 import { useResultPopup } from '../common/ResultPopup';
 
 const TICK_MS = 250;
@@ -36,6 +36,7 @@ export function WeighbridgeScaleStep({
   session,
   microMeta,
   onReset,
+  onRestart,
   onDiscard,
   onNext,
 }) {
@@ -155,13 +156,13 @@ export function WeighbridgeScaleStep({
       <div className="shrink-0 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <div
-            className={`h-9 px-3.5 border inline-flex items-center gap-2 font-mono text-mono-sm font-bold ${
+            className={`h-7 px-2.5 border inline-flex items-center gap-1.5 font-mono text-[11.5px] font-bold uppercase tracking-wide ${
               phase === 'stable'
-                ? 'bg-[#16A34A] text-white border-[#16A34A]'
-                : 'bg-[#2563EB] text-white border-[#2563EB]'
+                ? 'bg-[#16A34A] text-white border-[#15803D]'
+                : 'bg-[#2563EB] text-white border-[#1D4ED8]'
             }`}
           >
-            <Icon name={phase === 'stable' ? 'check_circle' : 'scale'} size={17} />
+            <Icon name={phase === 'stable' ? 'check_circle' : 'scale'} size={14} />
             <span>
               {phase === 'stable'
                 ? 'Weight Captured'
@@ -172,7 +173,7 @@ export function WeighbridgeScaleStep({
           </div>
 
           {phase === 'stable' && weightKg !== null && autoRecordSeconds !== null && (
-            <span className="h-9 px-3 inline-flex items-center border text-[12px] font-semibold bg-[#0D9488] text-white border-[#0D9488]">
+            <span className="h-7 px-2.5 inline-flex items-center border text-[11.5px] font-bold bg-[#0D9488] text-white border-[#0F766E]">
               Automatically proceeding in{' '}
               <strong className="font-mono ml-1">{autoRecordSeconds} sec</strong>
             </span>
@@ -180,26 +181,25 @@ export function WeighbridgeScaleStep({
         </div>
 
         <div className="flex items-center gap-2.5 ml-auto">
+          {onRestart && (
+            <button
+              type="button"
+              onClick={onRestart}
+              className="h-9 px-4 rounded-none bg-gradient-to-r from-[#6D28D9] to-[#A855F7] hover:from-[#5B21B6] hover:to-[#9333EA] text-white font-semibold text-body-sm inline-flex items-center gap-1.5 shadow-sm transition-colors shrink-0"
+            >
+              <Icon name="restart_alt" size={16} />
+              Restart New
+            </button>
+          )}
           <button
             type="button"
             onClick={handleProceedNext}
             disabled={weightKg === null || phase !== 'stable'}
-            className="h-9 px-5 rounded-none bg-[#14B8A6] hover:bg-[#0D9488] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-body-sm inline-flex items-center gap-1.5"
+            className="h-9 px-5 rounded-none bg-[#14B8A6] hover:bg-[#0F766E] transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-body-sm inline-flex items-center gap-1.5"
           >
             <Icon name="arrow_forward" size={17} />
             Proceed Now
           </button>
-
-          {onReset && (
-            <button
-              type="button"
-              onClick={onReset}
-              className="h-9 px-4 rounded-none bg-gradient-to-r from-[#EA580C] to-[#F97316] hover:from-[#C2410C] hover:to-[#EA580C] text-white font-semibold text-body-sm inline-flex items-center gap-1.5 shadow-sm transition-all duration-state ease-state"
-            >
-              <Icon name="restart_alt" size={16} />
-              Start New Weighbridge
-            </button>
-          )}
         </div>
       </div>
 
@@ -277,7 +277,7 @@ export function WeighbridgeScaleStep({
                     : 'Final Weighment Difference & Invoice Match'}
                 </div>
                 <div className="flex items-center gap-2">
-                <PoNumberBadge invoice={reconciliation.currentInvoice} />
+                <InvoiceRefBadges invoice={reconciliation.currentInvoice} />
                 {reconciliation.invoiceMatchStatus && (
                   <span
                     className={`uws-pill font-mono text-white ${

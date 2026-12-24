@@ -15,23 +15,23 @@ import {
   INSIDE_COMPANIES,
   TRANSACTION_TYPES,
   VEHICLE_TYPES,
+  getInvoiceNumber,
   getInvoicePoNumber,
-  getPoNumbersLabel,
 } from '../../models/vehicleRegistrationModel';
 import { vehicleRegistrationService } from '../../services/vehicleRegistrationService';
 import { FilterBar, FilterSearchInput } from '../../components/common/FilterBar';
-
-const ENTRY_TYPE_OPTIONS = [
-  { value: 'Entry', label: 'Entry' },
-  { value: 'Re-entry', label: 'Re-entry' },
-];
-
+import { formatQuantityKg } from '../../utils/quantity';
 const SORT_OPTIONS = [
   { value: 'date_desc', label: 'Date: Newest first' },
   { value: 'date_asc', label: 'Date: Oldest first' },
   { value: 'txn_asc', label: 'Visit ID: Ascending' },
   { value: 'txn_desc', label: 'Visit ID: Descending' },
   { value: 'vehicle_asc', label: 'Vehicle: A to Z' },
+];
+
+const ENTRY_TYPE_OPTIONS = [
+  { value: 'Entry', label: 'Entry' },
+  { value: 'Re-entry', label: 'Re-entry' },
 ];
 
 function expandRecordsToEntries(records) {
@@ -52,6 +52,7 @@ function expandRecordsToEntries(records) {
             ? 'Re-entry'
             : 'Entry';
       const poNumber = inv ? getInvoicePoNumber(inv) || '—' : '—';
+      const invoiceNumber = inv ? getInvoiceNumber(inv) || '—' : '—';
       const entryId = `ENT-${txnSuffix}-${String(idx + 1).padStart(2, '0')}`;
       rows.push({
         ...rec,
@@ -61,6 +62,7 @@ function expandRecordsToEntries(records) {
         invoice: inv,
         entryType,
         poNumber,
+        invoiceNumber,
       });
     });
   });
@@ -102,7 +104,7 @@ export function VehicleListingPage({ session }) {
 
       if (q) {
         const materialText = rec.invoice
-          ? `${rec.invoice.materialName || ''} ${rec.poNumber}`
+          ? `${rec.invoice.materialName || ''} ${rec.poNumber} ${rec.invoiceNumber}`
           : '';
         const haystack =
           `${rec.txnNumber} ${rec.entryId} ${rec.vehicleNumber} ${rec.driverName} ${rec.driverPhone} ${materialText}`.toLowerCase();
@@ -218,6 +220,7 @@ export function VehicleListingPage({ session }) {
       'Entry Type',
       'Transaction Type',
       'Entry Reason',
+      'PO Number',
       'Invoice Number',
       'Driver Name',
       'Driver Phone',
@@ -235,11 +238,12 @@ export function VehicleListingPage({ session }) {
       r.transactionType,
       r.entryReason,
       r.poNumber,
+      r.invoiceNumber,
       r.driverName,
       r.driverPhone,
       r.invoice
         ? r.invoice.materialName
-          ? `${r.invoice.materialName} (${r.invoice.quantity} ${r.invoice.unit})`
+          ? `${r.invoice.materialName} (${formatQuantityKg(r.invoice.quantity, r.invoice.unit)})`
           : INSIDE_COMPANIES.find((c) => c.value === r.invoice.insideCompany)?.label ||
             r.invoice.insideCompany ||
             '—'
@@ -276,7 +280,7 @@ export function VehicleListingPage({ session }) {
     <div className="min-h-screen bg-surface text-ink-primary flex flex-col">
       <Navbar session={session} />
 
-      <main className="flex-1 p-3 sm:p-4 lg:p-6">
+      <main className="flex-1 min-w-0 p-3 sm:p-4 lg:p-6">
         <div className="max-w-content w-full mx-auto space-y-4">
           {/* Header & Export */}
           <div className="uws-card rounded-none p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
@@ -360,7 +364,14 @@ export function VehicleListingPage({ session }) {
             />
 
             {/* Filters Bar (2 rows of 4 on desktop) */}
-            <FilterBar columnsClass="sm:grid-cols-2 lg:grid-cols-4">
+            <FilterBar
+    sortOptions={SORT_OPTIONS}
+    sortValue={sortBy}
+    onSortChange={(v) => {
+      setSortBy(v);
+      setCurrentPage(1);
+    }}
+  >
               <FilterSearchInput
                 value={search}
                 onChange={(v) => setSearch(v)}
@@ -414,15 +425,6 @@ export function VehicleListingPage({ session }) {
                 allLabel="All vehicle types"
                 placeholder="Vehicle type"
               />
-
-              <SearchableSelect
-                value={sortBy}
-                onChange={setSortBy}
-                options={SORT_OPTIONS}
-                placeholder="Sort by"
-                searchable={false}
-                hideClear
-              />
             </FilterBar>
 
             {/* Table — fixed column widths with ellipsis truncation + responsive horizontal scroll */}
@@ -430,14 +432,14 @@ export function VehicleListingPage({ session }) {
               <table className="uws-table w-full min-w-[960px] table-fixed text-left border-collapse">
                 <thead>
                   <tr className="bg-primary text-primary-foreground border-b border-primary text-label-sm uppercase">
-                    <th className="w-[14%] px-4 py-3 truncate">Visit ID / Date</th>
+                    <th className="w-[13%] px-4 py-3 truncate">Visit ID / Date</th>
                     <th className="w-[12%] px-4 py-3 truncate">Entry ID</th>
-                    <th className="w-[17%] px-4 py-3 truncate">Vehicle</th>
-                    <th className="w-[11%] px-4 py-3 truncate">Entry Type</th>
-                    <th className="w-[14%] px-4 py-3 truncate">Type / Reason</th>
-                    <th className="w-[13%] px-4 py-3 truncate">Invoice Number</th>
-                    <th className="w-[13%] px-4 py-3 truncate">Driver</th>
-                    <th className="w-[6%] px-4 py-3 text-right truncate">Action</th>
+                    <th className="w-[15%] px-4 py-3 truncate">Vehicle</th>
+                    <th className="w-[10%] px-4 py-3 truncate">Entry Type</th>
+                    <th className="w-[13%] px-4 py-3 truncate">Type / Reason</th>
+                    <th className="w-[15%] px-4 py-3 truncate">Invoice / PO Number</th>
+                    <th className="w-[15%] px-4 py-3 truncate">Driver</th>
+                    <th className="w-[7%] px-4 py-3 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-subtle text-body-sm">
@@ -487,49 +489,21 @@ export function VehicleListingPage({ session }) {
                         className="hover:bg-surface/70 transition-colors duration-state ease-state"
                       >
                         <td className="px-4 py-3 overflow-hidden">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              navigate(
-                                `/vehicle-entry-operator/vehicle-listing/${rec.id}?entry=${rec.invoiceIndex}`,
-                                {
-                                  state: {
-                                    invoiceIndex: rec.invoiceIndex,
-                                    entryId: rec.entryId,
-                                    entryType: rec.entryType,
-                                  },
-                                }
-                              )
-                            }
-                            className="font-mono text-mono-md text-primary dark:text-primary-tint font-medium truncate hover:underline text-left block max-w-full cursor-pointer"
+                          <span className="font-mono text-mono-md text-primary dark:text-primary-tint font-medium truncate block max-w-full"
                             title={rec.txnNumber}
                           >
                             {rec.txnNumber}
-                          </button>
+                          </span>
                           <div className="font-mono text-mono-sm text-ink-secondary truncate">
                             {formatDate(rec.registeredDate)}
                           </div>
                         </td>
                         <td className="px-4 py-3 overflow-hidden">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              navigate(
-                                `/vehicle-entry-operator/vehicle-listing/${rec.id}?entry=${rec.invoiceIndex}`,
-                                {
-                                  state: {
-                                    invoiceIndex: rec.invoiceIndex,
-                                    entryId: rec.entryId,
-                                    entryType: rec.entryType,
-                                  },
-                                }
-                              )
-                            }
-                            className="font-mono text-mono-sm font-bold text-ink-primary hover:text-primary dark:hover:text-primary-tint truncate hover:underline text-left block max-w-full cursor-pointer"
+                          <span className="font-mono text-mono-sm font-bold text-ink-primary truncate block max-w-full"
                             title={rec.entryId}
                           >
                             {rec.entryId}
-                          </button>
+                          </span>
                         </td>
                         <td className="px-4 py-3 overflow-hidden">
                           <div
@@ -562,8 +536,11 @@ export function VehicleListingPage({ session }) {
                         <td className="px-4 py-3 overflow-hidden">
                           <div
                             className="font-mono text-mono-sm font-semibold text-ink-primary truncate"
-                            title={rec.poNumber}
+                            title={rec.invoiceNumber}
                           >
+                            {rec.invoiceNumber}
+                          </div>
+                          <div className="font-mono text-ink-secondary truncate" title={rec.poNumber}>
                             {rec.poNumber}
                           </div>
                         </td>
@@ -592,7 +569,7 @@ export function VehicleListingPage({ session }) {
                             }
                             title="View Details"
                             aria-label="View Details"
-                            className="inline-flex items-center justify-center p-1.5 text-primary hover:text-primary-container hover:bg-secondary-container transition-colors duration-state ease-state"
+                            className="inline-flex items-center justify-center p-1.5 text-primary hover:text-primary-container transition-colors duration-state ease-state"
                           >
                             <Icon name="open_in_new" size={18} />
                           </button>

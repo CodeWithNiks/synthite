@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { formatDateTime } from '../../utils/dateFormat';
 import { useNavigate } from 'react-router-dom';
 import { BrandMark } from '../../components/common/BrandMark';
@@ -258,7 +259,7 @@ export function ParkingBayDisplayPage({ session }) {
       </header>
 
       {/* Airport FIDS Table — No Vertical Scroll, Fixed Columns with Ellipsis, Auto-Paging */}
-      <main className="flex-1 overflow-x-auto overflow-y-hidden">
+      <main className="flex-1 min-w-0 overflow-x-auto overflow-y-hidden">
         <table className="w-full min-w-[720px] table-fixed text-left border-collapse">
           <thead>
             <tr className="bg-[#0F3D7A] text-white border-b border-[#1E3A8A] font-display text-[15px] sm:text-[17px] font-extrabold uppercase tracking-wider">
@@ -337,7 +338,7 @@ export function ParkingBayDisplayPage({ session }) {
       </main>
 
       {/* Dark-Themed TV Settings Modal */}
-      {settingsOpen && (
+      {settingsOpen && createPortal(
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
           role="dialog"
@@ -444,11 +445,12 @@ export function ParkingBayDisplayPage({ session }) {
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Dark-Themed Confirm Logout Modal */}
-      {confirmLogoutOpen && (
+      {confirmLogoutOpen && createPortal(
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
           role="dialog"
@@ -488,7 +490,8 @@ export function ParkingBayDisplayPage({ session }) {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

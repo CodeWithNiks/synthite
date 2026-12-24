@@ -5,8 +5,12 @@ import { ToastProvider } from './components/common/Toast';
 import { FingerprintProvider } from './components/common/FingerprintScanner';
 import { ResultPopupProvider } from './components/common/ResultPopup';
 import { AppRouter } from './routes/AppRouter';
+import { useWheelHorizontalScroll } from './hooks/useWheelHorizontalScroll';
 
 export default function App() {
+  // Wheel / Shift+wheel / click-drag scroll wide tables sideways on desktop.
+  useWheelHorizontalScroll();
+
   return (
     <BrowserRouter>
       <ThemeProvider>

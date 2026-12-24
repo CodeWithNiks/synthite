@@ -111,10 +111,10 @@ export function MainEntryGateHistoryPage({ session }) {
     <div className="min-h-screen bg-surface text-ink-primary flex flex-col">
       <Navbar session={session} />
 
-      <main className="flex-1 p-3 sm:p-4 lg:p-6">
+      <main className="flex-1 min-w-0 p-3 sm:p-4 lg:p-6">
         <div className="max-w-content w-full mx-auto space-y-3">
-          {/* Header Row */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* Header Card */}
+          <div className="uws-card rounded-none p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <button
                 type="button"
@@ -125,7 +125,7 @@ export function MainEntryGateHistoryPage({ session }) {
                 Back
               </button>
               <div>
-                <h1 className="font-display text-headline-md text-ink-primary">
+                <h1 className="font-display text-headline-lg text-ink-primary">
                   Gate Entry Records
                 </h1>
                 <div className="font-mono text-mono-sm text-primary dark:text-primary-tint font-bold">
@@ -203,8 +203,15 @@ export function MainEntryGateHistoryPage({ session }) {
             ]}
           />
 
-          {/* Filters Bar — 3 inputs per row (Search, dates, 2 dropdowns, Sort by) */}
-          <FilterBar columnsClass="sm:grid-cols-2 lg:grid-cols-3">
+          {/* Filters Bar — auto layout (6 controls = 2 rows of 3); Sort by is added last */}
+          <FilterBar
+            sortOptions={SORT_OPTIONS}
+            sortValue={sortBy}
+            onSortChange={(v) => {
+              setSortBy(v);
+              setCurrentPage(1);
+            }}
+          >
             <FilterSearchInput
               value={searchQuery}
               onChange={(v) => {
@@ -251,15 +258,6 @@ export function MainEntryGateHistoryPage({ session }) {
               allLabel="All Plate Captures"
               placeholder="Plate Capture"
             />
-            <SearchableSelect
-              value={sortBy}
-              onChange={(v) => {
-                setSortBy(v || 'newest');
-                setCurrentPage(1);
-              }}
-              options={SORT_OPTIONS}
-              placeholder="Sort by"
-            />
           </FilterBar>
 
           {/* Table (Tablet & Laptop) — Fixed column widths so columns never shift across pages */}
@@ -296,14 +294,11 @@ export function MainEntryGateHistoryPage({ session }) {
                       return (
                         <tr key={entry.id} className="hover:bg-surface-low transition-colors">
                           <td className="px-4 py-2.5 truncate">
-                            <button
-                              type="button"
-                              onClick={() => navigate(`/main-entry-gate/history/${entry.id}`)}
-                              className="font-mono font-bold text-primary dark:text-primary-tint truncate hover:underline text-left block max-w-full cursor-pointer"
+                            <span className="font-mono font-bold text-primary dark:text-primary-tint truncate block max-w-full"
                               title={entry.txnNumber && entry.txnNumber !== '—' ? entry.txnNumber : entry.id}
                             >
                               {entry.txnNumber && entry.txnNumber !== '—' ? entry.txnNumber : entry.id}
-                            </button>
+                            </span>
                             <div className="font-mono text-mono-sm text-ink-secondary truncate">
                               {formatDateTime(entry.enteredAt, entry.enteredTime)}
                             </div>
@@ -348,7 +343,7 @@ export function MainEntryGateHistoryPage({ session }) {
                             <button
                               type="button"
                               onClick={() => navigate(`/main-entry-gate/history/${entry.id}`)}
-                              className="h-8 w-8 border border-border-subtle bg-surface-bright hover:bg-secondary-container inline-flex items-center justify-center text-primary dark:text-primary-tint"
+                              className="h-8 w-8 hover:text-primary-container transition-colors inline-flex items-center justify-center text-primary dark:text-primary-tint"
                               title="View Entry Details"
                               aria-label="View Entry Details"
                             >

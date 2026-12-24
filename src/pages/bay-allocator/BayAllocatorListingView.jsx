@@ -23,6 +23,17 @@ import {
   BAY_ALLOCATOR_STATUS_PILLS,
   expandBayAllocatorEntries,
 } from './bayAllocatorHelpers';
+import { sortRows } from '../../utils/sortRows';
+import { formatQuantityKg } from '../../utils/quantity';
+
+const SORT_OPTIONS = [
+  { value: 'default', label: 'Default Order' },
+  { value: 'newest', label: 'Newest First', get: (r) => `${r.registeredDate || ''} ${r.entryTime || ''}`.trim(), dir: 'desc' },
+  { value: 'oldest', label: 'Oldest First', get: (r) => `${r.registeredDate || ''} ${r.entryTime || ''}`.trim(), dir: 'asc' },
+  { value: 'slot', label: 'Slot Time (Earliest)', get: (r) => (r.allotment ? `${r.allotment.date} ${r.allotment.time}` : ''), dir: 'asc' },
+  { value: 'vehicle_asc', label: 'Vehicle No. (A–Z)', get: (r) => r.vehicleNumber, dir: 'asc' },
+  { value: 'vehicle_desc', label: 'Vehicle No. (Z–A)', get: (r) => r.vehicleNumber, dir: 'desc' },
+];
 
 const AWAITING_SLA_CARDS = [
   { key: 'on_track', label: 'ON TRACK', icon: 'check_circle', bg: 'bg-[#16A34A]', ring: 'ring-[#16A34A]' },
@@ -53,6 +64,7 @@ export function BayAllocatorListingView({
   const [materialFilter, setMaterialFilter] = useState('all');
   const [bayFilter, setBayFilter] = useState('all');
   const [slaFilter, setSlaFilter] = useState('all');
+  const [sortBy, setSortBy] = useState(SORT_OPTIONS[0].value);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [isLoading, setIsLoading] = useState(true);
@@ -98,7 +110,7 @@ export function BayAllocatorListingView({
       }
 
       if (q) {
-        const materialText = rec.invoice ? `${rec.invoice.materialName || ''} ${rec.poNumber}` : '';
+        const materialText = rec.invoice ? `${rec.invoice.materialName || ''} ${rec.poNumber} ${rec.invoiceNumber}` : '';
         const haystack =
           `${rec.txnNumber} ${rec.allottedId} ${rec.vehicleNumber} ${rec.driverName} ${rec.driverPhone} ${rec.allotment?.bayName || ''} ${materialText}`.toLowerCase();
         if (!haystack.includes(q)) return false;
@@ -186,10 +198,11 @@ export function BayAllocatorListingView({
     overdueOnly,
   ]);
 
+  const sortedRows = useMemo(() => sortRows(filteredRecords, sortBy, SORT_OPTIONS), [filteredRecords, sortBy]);
   const paginatedRecords = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
-    return filteredRecords.slice(start, start + pageSize);
-  }, [filteredRecords, currentPage, pageSize]);
+    return sortedRows.slice(start, start + pageSize);
+  }, [sortedRows, currentPage, pageSize]);
 
   const getActiveInvoice = (rec) => {
     const invs = rec.invoices || [];
@@ -219,6 +232,7 @@ export function BayAllocatorListingView({
       'Vehicle Number',
       'Vehicle Type',
       'Reason',
+      'PO Number',
       'Invoice Number',
       'Material',
       'Quantity',
@@ -239,8 +253,9 @@ export function BayAllocatorListingView({
         r.vehicleTypeLabel || r.vehicleType,
         r.entryReason,
         r.poNumber || '—',
+        r.invoiceNumber || '—',
         inv.materialName || '—',
-        inv.quantity ? `${inv.quantity} ${inv.unit}` : '—',
+        formatQuantityKg(inv.quantity, inv.unit),
         r.allotment?.bayName || 'Pending',
         r.allotment ? formatDateTime(r.allotment.date, r.allotment.time) : '—',
         r.driverName,
@@ -290,7 +305,7 @@ export function BayAllocatorListingView({
           onToggleDrawer={() => setIsDrawerOpen((v) => !v)}
         />
 
-        <main ref={mainScrollRef} className="flex-1 overflow-y-auto p-4 lg:p-6">
+        <main ref={mainScrollRef} className="flex-1 min-w-0 overflow-y-auto p-4 lg:p-6">
           <div className="max-w-content mx-auto space-y-4">
             {/* Header */}
             <div className="uws-card rounded-none p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
@@ -361,8 +376,13 @@ export function BayAllocatorListingView({
 
             {/* Filters Bar */}
             <FilterBar
-              columnsClass={`sm:grid-cols-2 ${awaitingOnly ? 'lg:grid-cols-6' : 'lg:grid-cols-4'}`}
-            >
+    sortOptions={SORT_OPTIONS}
+    sortValue={sortBy}
+    onSortChange={(v) => {
+      setSortBy(v);
+      setCurrentPage(1);
+    }}
+  >
               <FilterSearchInput
                 value={search}
                 onChange={setSearch}
@@ -441,7 +461,7 @@ export function BayAllocatorListingView({
                     </th>
                     <th className="w-[14%] px-3 py-3 truncate">Vehicle</th>
                     <th className={hideStatusColumn ? 'w-[12%] px-3 py-3 truncate' : 'w-[13%] px-3 py-3 truncate'}>
-                      Invoice Number
+                      Invoice / PO Number
                     </th>
                     {hideStatusColumn && (
                       <th className="w-[16%] px-3 py-3 truncate">Material</th>
@@ -590,8 +610,11 @@ export function BayAllocatorListingView({
                           <td className="px-3 py-3 overflow-hidden">
                             <div
                               className="font-mono text-mono-sm font-semibold text-ink-primary truncate"
-                              title={rec.poNumber}
+                              title={rec.invoiceNumber}
                             >
+                              {rec.invoiceNumber}
+                            </div>
+                            <div className="font-mono text-ink-secondary truncate" title={rec.poNumber}>
                               {rec.poNumber}
                             </div>
                           </td>
@@ -605,7 +628,7 @@ export function BayAllocatorListingView({
                               </div>
                               <div className="font-mono text-mono-sm text-ink-secondary truncate">
                                 {rec.invoice?.quantity
-                                  ? `${rec.invoice.quantity} ${rec.invoice.unit}`
+                                  ? formatQuantityKg(rec.invoice.quantity, rec.invoice.unit)
                                   : '—'}
                               </div>
                             </td>
@@ -632,7 +655,7 @@ export function BayAllocatorListingView({
                                     onClick={() => setAllotRecord(rec)}
                                     title={actionLabel}
                                     aria-label={actionLabel}
-                                    className="inline-flex items-center justify-center p-1.5 text-primary hover:text-primary-container hover:bg-secondary-container transition-colors duration-state ease-state"
+                                    className="inline-flex items-center justify-center p-1.5 text-primary hover:text-primary-container transition-colors duration-state ease-state"
                                   >
                                     <Icon name={actionIcon} size={18} />
                                   </button>
@@ -688,7 +711,7 @@ export function BayAllocatorListingView({
                                 }
                                 title="View Details"
                                 aria-label="View Details"
-                                className="inline-flex items-center justify-center p-1.5 text-primary hover:text-primary-container hover:bg-secondary-container transition-colors duration-state ease-state"
+                                className="inline-flex items-center justify-center p-1.5 text-primary hover:text-primary-container transition-colors duration-state ease-state"
                               >
                                 <Icon name="open_in_new" size={18} />
                               </button>

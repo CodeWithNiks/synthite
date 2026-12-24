@@ -16,6 +16,16 @@ import { bayMasterService } from '../../services/bayMasterService';
 import { plantConfigService } from '../../services/plantConfigService';
 import { ADMIN_NAV } from './adminNav';
 import { FilterBar, FilterSearchInput } from '../../components/common/FilterBar';
+import { sortRows } from '../../utils/sortRows';
+
+const SORT_OPTIONS = [
+  { value: 'default', label: 'Default Order' },
+  { value: 'name_asc', label: 'Name (A–Z)', get: (r) => r.name, dir: 'asc' },
+  { value: 'name_desc', label: 'Name (Z–A)', get: (r) => r.name, dir: 'desc' },
+  { value: 'operator', label: 'Operator ID', get: (r) => r.operatorId, dir: 'asc' },
+  { value: 'role', label: 'Role', get: (r) => r.role, dir: 'asc' },
+  { value: 'active', label: 'Active First', get: (r) => Boolean(r.active), dir: 'asc' },
+];
 
 const STATUS_OPTIONS = [
   { value: 'active', label: 'Active' },
@@ -62,6 +72,7 @@ export function AdminRolesUsersPage({ session }) {
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [sortBy, setSortBy] = useState(SORT_OPTIONS[0].value);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
@@ -125,10 +136,11 @@ export function AdminRolesUsersPage({ session }) {
     });
   }, [users, search, roleFilter, statusFilter]);
 
+  const sortedRows = useMemo(() => sortRows(filtered, sortBy, SORT_OPTIONS), [filtered, sortBy]);
   const paginated = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
-    return filtered.slice(start, start + pageSize);
-  }, [filtered, currentPage, pageSize]);
+    return sortedRows.slice(start, start + pageSize);
+  }, [sortedRows, currentPage, pageSize]);
 
   const handleCreateUser = ({
     role,
@@ -279,10 +291,10 @@ export function AdminRolesUsersPage({ session }) {
           onToggleDrawer={() => setIsDrawerOpen((v) => !v)}
         />
 
-        <main className="flex-1 overflow-y-auto p-4 lg:p-6">
+        <main className="flex-1 min-w-0 overflow-y-auto p-4 lg:p-6">
           <div className="max-w-content w-full mx-auto space-y-4">
-            {/* Button-Shaped Tabs at Top Left */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            {/* Header Card — button-shaped tabs */}
+            <div className="uws-card rounded-none p-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
@@ -343,7 +355,14 @@ export function AdminRolesUsersPage({ session }) {
                 />
 
                 {/* Filters Bar — uniform h-9 text-[13px], non-capitalized labels */}
-                <FilterBar columnsClass="sm:grid-cols-3">
+                <FilterBar
+    sortOptions={SORT_OPTIONS}
+    sortValue={sortBy}
+    onSortChange={(v) => {
+      setSortBy(v);
+      setCurrentPage(1);
+    }}
+  >
                   <FilterSearchInput
                     value={search}
                     onChange={(v) => {
@@ -445,7 +464,7 @@ export function AdminRolesUsersPage({ session }) {
                                   <button
                                     type="button"
                                     onClick={() => setViewUser(u)}
-                                    className="h-8 w-8 border border-border-subtle text-ink-primary hover:bg-primary hover:text-white hover:border-primary transition-colors inline-flex items-center justify-center"
+                                    className="h-8 w-8 text-ink-primary hover:text-primary transition-colors inline-flex items-center justify-center"
                                     title={`View ${u.operatorId} Details`}
                                     aria-label={`View ${u.operatorId} Details`}
                                   >
@@ -454,7 +473,7 @@ export function AdminRolesUsersPage({ session }) {
                                   <button
                                     type="button"
                                     onClick={() => setPendingResetPassword(u)}
-                                    className="h-8 w-8 border border-border-subtle text-ink-primary hover:bg-primary hover:text-white hover:border-primary transition-colors inline-flex items-center justify-center"
+                                    className="h-8 w-8 text-ink-primary hover:text-primary transition-colors inline-flex items-center justify-center"
                                     title={`Reset Password for ${u.operatorId}`}
                                     aria-label={`Reset Password for ${u.operatorId}`}
                                   >
@@ -463,7 +482,7 @@ export function AdminRolesUsersPage({ session }) {
                                   <button
                                     type="button"
                                     onClick={() => setPendingDelete(u)}
-                                    className="h-8 w-8 border border-[#DC2626] text-[#DC2626] hover:bg-[#DC2626] hover:text-white transition-colors inline-flex items-center justify-center"
+                                    className="h-8 w-8 text-[#DC2626] hover:text-[#B91C1C] transition-colors inline-flex items-center justify-center"
                                     title={`Delete ${u.operatorId}`}
                                     aria-label={`Delete ${u.operatorId}`}
                                   >
@@ -522,7 +541,7 @@ export function AdminRolesUsersPage({ session }) {
                           <button
                             type="button"
                             onClick={() => setViewUser(u)}
-                            className="h-8 w-8 border border-border-subtle text-ink-primary hover:bg-primary hover:text-white transition-colors inline-flex items-center justify-center"
+                            className="h-8 w-8 text-ink-primary hover:text-primary transition-colors inline-flex items-center justify-center"
                             title={`View ${u.operatorId} Details`}
                             aria-label={`View ${u.operatorId} Details`}
                           >
@@ -531,7 +550,7 @@ export function AdminRolesUsersPage({ session }) {
                           <button
                             type="button"
                             onClick={() => setPendingResetPassword(u)}
-                            className="h-8 w-8 border border-border-subtle text-ink-primary hover:bg-primary hover:text-white transition-colors inline-flex items-center justify-center"
+                            className="h-8 w-8 text-ink-primary hover:text-primary transition-colors inline-flex items-center justify-center"
                             title={`Reset Password for ${u.operatorId}`}
                             aria-label={`Reset Password for ${u.operatorId}`}
                           >
@@ -540,7 +559,7 @@ export function AdminRolesUsersPage({ session }) {
                           <button
                             type="button"
                             onClick={() => setPendingDelete(u)}
-                            className="h-8 w-8 border border-[#DC2626] text-[#DC2626] hover:bg-[#DC2626] hover:text-white transition-colors inline-flex items-center justify-center"
+                            className="h-8 w-8 text-[#DC2626] hover:text-[#B91C1C] transition-colors inline-flex items-center justify-center"
                             title={`Delete ${u.operatorId}`}
                             aria-label={`Delete ${u.operatorId}`}
                           >

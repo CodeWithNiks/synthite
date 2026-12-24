@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { formatTime } from '../../utils/dateFormat';
+import { formatDate, formatTime } from '../../utils/dateFormat';
+import { buildBayQrDetails } from '../../utils/bayQrDemoData';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../components/common/Icon';
 import { ImagePreviewModal } from '../../components/common/ImagePreviewModal';
@@ -8,15 +9,23 @@ import { useToast } from '../../components/common/Toast';
 import { INSIDE_COMPANIES } from '../../models/vehicleRegistrationModel';
 import { vehicleRegistrationService } from '../../services/vehicleRegistrationService';
 import { weighbridgeRecordsService } from '../../services/weighbridgeRecordsService';
-import { PoNumberBadge } from '../../components/common/PoNumberBadge';
+import { InvoiceRefBadges } from '../../components/common/PoNumberBadge';
+import { formatQuantityKg } from '../../utils/quantity';
+
+const BLOCKED_STATUS_REASONS = {
+  'SUSPICIOUS TRANSACTION': 'Transaction is flagged as suspicious.',
+  COMPLETED: 'Transaction is already completed.',
+  'SLOT OVERDUE': 'Allotted bay slot is overdue.',
+  EXITED: 'Vehicle has already exited the plant.',
+};
 
 function evaluateBayQrScannerStatus(record) {
-  if (!record) return { ok: false, label: 'FALSE' };
-  const blocked = ['SUSPICIOUS TRANSACTION', 'COMPLETED', 'SLOT OVERDUE', 'EXITED'];
-  if (blocked.includes(record.status)) {
-    return { ok: false, label: 'FALSE' };
+  if (!record) return { ok: false, label: 'FALSE', reason: 'No vehicle found for this QR slip.' };
+  const blockedReason = BLOCKED_STATUS_REASONS[record.status];
+  if (blockedReason) {
+    return { ok: false, label: 'FALSE', reason: `${blockedReason} (Status: ${record.status})` };
   }
-  return { ok: true, label: 'OK' };
+  return { ok: true, label: 'OK', reason: '' };
 }
 
 function getCompanyLabel(code) {
@@ -33,7 +42,6 @@ export function BayQrScannerPage({ session }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [lastAction, setLastAction] = useState(null);
   const [previewImage, setPreviewImage] = useState(null);
-
   const plantVehicles = useMemo(
     () => vehicleRegistrationService.getAll(session?.plantId),
     [session?.plantId, lastAction]
@@ -135,8 +143,16 @@ export function BayQrScannerPage({ session }) {
   };
 
   const rec = scanResult?.record || null;
+  // One invoice / material at a time: the current trip (first without an exit), else the latest.
+  const currentInvoice = useMemo(() => {
+    const list = rec?.invoices || [];
+    if (list.length === 0) return null;
+    return list.find((inv) => !inv.exitTime) || list[list.length - 1];
+  }, [rec]);
   const statusOk = Boolean(scanResult?.check?.ok);
   const isBayIn = rec?.status === 'BAY IN';
+  // Failed scan → warning box with the automatic reason.
+  const autoRejectReason = scanResult && !statusOk ? scanResult.check?.reason || 'Bay QR checks failed.' : '';
 
   const wbRecord = useMemo(() => {
     if (!rec) return null;
@@ -149,39 +165,16 @@ export function BayQrScannerPage({ session }) {
     );
   }, [rec, weighbridgeRecords]);
 
+  // Complete demo details for the scanned slip (allocation, bay, timings, weight, invoice).
+  const qr = useMemo(() => buildBayQrDetails(rec, wbRecord, currentInvoice), [rec, wbRecord, currentInvoice]);
+  const shownInvoices = qr ? [qr.invoice] : [];
+
   return (
     <div className="min-h-screen lg:h-screen bg-surface text-ink-primary flex flex-col lg:overflow-hidden">
       <Navbar session={session} />
 
-      <main className="flex-1 min-h-0 flex flex-col p-3 sm:p-4 lg:p-6">
+      <main className="flex-1 min-w-0 min-h-0 flex flex-col p-3 sm:p-4 lg:p-6">
         <div className="flex-1 min-h-0 max-w-7xl w-full mx-auto flex flex-col gap-3">
-          {/* Header Row */}
-          <div className="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="flex items-center gap-2 flex-wrap">
-              <Icon name="qr_code_scanner" size={20} className="text-primary dark:text-primary-tint shrink-0" />
-              <h1 className="font-display text-title-lg sm:text-headline-md text-ink-primary">
-                Bay QR Scanner
-              </h1>
-              <span className="font-mono text-mono-sm font-semibold px-2.5 py-0.5 bg-primary text-primary-foreground">
-                {session?.terminalId || 'KAD-01-BAYQR01'}
-              </span>
-            </div>
-
-            {lastAction && (
-              <div className="flex items-center gap-2 px-3 py-1.5 bg-surface-bright border border-border-subtle text-body-sm">
-                <Icon name="check_circle" size={16} className="text-[#16A34A] shrink-0" />
-                <span className="text-ink-secondary">Last:</span>
-                <span className="font-mono font-semibold text-ink-primary">
-                  {lastAction.vehicleNumber}
-                </span>
-                <span className="text-ink-secondary">• {formatTime(lastAction.time)}</span>
-                <span className="uws-pill font-mono bg-primary text-white">
-                  {lastAction.status}
-                </span>
-              </div>
-            )}
-          </div>
-
           {/* Responsive Grid */}
           <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4">
             {/* LEFT: QR Scanner */}
@@ -191,7 +184,9 @@ export function BayQrScannerPage({ session }) {
                   <Icon name="qr_code_scanner" size={19} className="text-primary dark:text-primary-tint" />
                   <h2 className="font-display text-title-md text-ink-primary">QR Code Scanner</h2>
                 </div>
-                <span className="font-mono text-mono-sm text-ink-secondary">CAM-BAY-QR01</span>
+                <span className="uws-pill font-mono bg-primary text-white">
+                  {session?.terminalId || 'KAD-01-BAYQR01'}
+                </span>
               </div>
 
               {/* Scanner Viewport */}
@@ -232,30 +227,25 @@ export function BayQrScannerPage({ session }) {
                 {isScanning ? 'Scanning QR...' : scanResult ? 'Scan Next QR' : 'Scan QR Code'}
               </button>
 
-              <form onSubmit={handleManualLookup} className="shrink-0 flex gap-2">
-                <input
-                  type="text"
-                  value={manualQrInput}
-                  onChange={(e) => setManualQrInput(e.target.value.toUpperCase())}
-                  placeholder="Enter QR / Visit ID / Plate"
-                  className="uws-input rounded-none h-10 lg:h-9 font-mono text-mono-sm flex-1"
-                />
-                <button
-                  type="submit"
-                  className="uws-btn-secondary rounded-none lg:h-9 px-3.5 text-body-sm shrink-0"
-                >
-                  Check
-                </button>
-              </form>
             </section>
 
             {/* RIGHT: Scanned Vehicle, Status, Materials & Start Bay Allocation */}
             <section className="lg:col-span-7 uws-card rounded-none p-3 sm:p-4 flex flex-col gap-3 min-h-0">
-              <div className="flex items-center gap-2 border-b border-border-subtle pb-2.5 shrink-0">
-                <Icon name="local_parking" size={19} className="text-primary dark:text-primary-tint" />
-                <h2 className="font-display text-title-md text-ink-primary">
-                  Vehicle & Allocation Details
-                </h2>
+              <div className="flex items-center justify-between gap-2 border-b border-border-subtle pb-2.5 shrink-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Icon name="warehouse" size={19} className="text-primary dark:text-primary-tint" />
+                  <h2 className="font-display text-title-md text-ink-primary truncate">
+                    Vehicle & Allocation Details
+                  </h2>
+                </div>
+                {lastAction && (
+                  <div className="flex items-center gap-2 text-body-sm shrink-0">
+                    <Icon name="check_circle" size={16} className="text-[#16A34A] shrink-0" />
+                    <span className="font-mono font-semibold text-ink-primary">{lastAction.vehicleNumber}</span>
+                    <span className="text-ink-secondary">{formatTime(lastAction.time)}</span>
+                    <span className={`uws-pill font-mono text-white ${lastAction.status === 'REJECTED' ? 'bg-[#DC2626]' : 'bg-primary'}`}>{lastAction.status}</span>
+                  </div>
+                )}
               </div>
 
               {!scanResult ? (
@@ -263,13 +253,13 @@ export function BayQrScannerPage({ session }) {
                   Scan a QR slip to verify status, materials, and start bay allocation.
                 </div>
               ) : (
-                <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto">
+                <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto [&>*]:shrink-0">
                   {/* Status Banner (constant height h-12) */}
                   <div
                     className={`px-3 h-12 border flex items-center justify-between gap-2.5 shrink-0 ${
                       statusOk
-                        ? 'border-[#16A34A] bg-gradient-to-r from-[#16A34A] to-[#15803D] text-white'
-                        : 'border-[#DC2626] bg-gradient-to-r from-[#DC2626] to-[#B91C1C] text-white'
+                        ? 'border-[#16A34A] bg-[#16A34A] text-white'
+                        : 'border-[#DC2626] bg-[#DC2626] text-white'
                     }`}
                   >
                     <div className="flex items-center gap-2 min-w-0">
@@ -282,7 +272,22 @@ export function BayQrScannerPage({ session }) {
                         Status: {statusOk ? 'OK' : 'FALSE'}
                       </span>
                     </div>
+                    {rec?.vehicleNumber && (
+                      <span className="uws-pill shrink-0 bg-[#FACC15] text-[#0F172A] border-[#0F172A] font-mono">
+                        {rec.vehicleNumber}
+                      </span>
+                    )}
                   </div>
+
+                  {autoRejectReason && (
+                    <div className="px-3 py-2.5 bg-[#DC2626] text-white flex items-start gap-2 text-body-sm">
+                      <Icon name="warning" size={18} className="shrink-0 mt-px" />
+                      <div className="min-w-0">
+                        <div className="font-bold uppercase text-label-sm">Warning — Do not allow into bay</div>
+                        <div>{autoRejectReason}</div>
+                      </div>
+                    </div>
+                  )}
 
                   {!rec ? (
                     <div className="p-4 bg-surface-low border border-border-subtle text-body-sm text-ink-secondary">
@@ -295,49 +300,53 @@ export function BayQrScannerPage({ session }) {
                   ) : (
                     <>
                       {/* Key Vehicle / Visit ID / Bay Summary */}
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-body-sm">
-                        <div className="p-3 bg-surface-low border border-border-subtle">
-                          <div className="text-label-sm uppercase text-ink-secondary">
-                            Vehicle Number
-                          </div>
-                          <div className="mt-1 inline-block bg-[#FACC15] text-[#0F172A] border border-[#0F172A] px-2.5 py-0.5 font-mono text-mono-sm font-bold tracking-wider">
-                            {rec.vehicleNumber}
-                          </div>
-                        </div>
-                        <div className="p-3 bg-surface-low border border-border-subtle">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-body-sm">
+                        <div className="p-3 bg-surface-low border border-border-subtle min-w-0">
                           <div className="text-label-sm uppercase text-ink-secondary">Visit ID</div>
                           <div className="font-mono font-bold text-primary dark:text-primary-tint mt-1 truncate">
                             {rec.txnNumber}
                           </div>
                         </div>
-                        <div className="p-3 bg-surface-low border border-border-subtle col-span-2 sm:col-span-1">
-                          <div className="text-label-sm uppercase text-ink-secondary">
-                            Allotted Bay
+                        <div className="p-3 bg-surface-low border border-border-subtle min-w-0">
+                          <div className="text-label-sm uppercase text-ink-secondary">Allocation ID</div>
+                          <div className="font-mono font-bold text-primary dark:text-primary-tint mt-1 truncate">
+                            {qr.allotment.allocationId}
                           </div>
+                        </div>
+                        <div className="p-3 bg-surface-low border border-border-subtle min-w-0">
+                          <div className="text-label-sm uppercase text-ink-secondary">Allotted Bay</div>
+                          <div className="font-mono font-bold text-ink-primary mt-1 truncate">{qr.allotment.bayId}</div>
+                          <div className="text-[11.5px] text-ink-secondary truncate">{qr.allotment.bayName}</div>
+                        </div>
+                        <div className="p-3 bg-surface-low border border-border-subtle min-w-0">
+                          <div className="text-label-sm uppercase text-ink-secondary">Bay Slot</div>
                           <div className="font-mono font-bold text-ink-primary mt-1 truncate">
-                            {rec.allotment?.bayId || 'Not Allotted'}
+                            {formatTime(qr.allotment.time)}
+                          </div>
+                          <div className="text-[11.5px] text-ink-secondary truncate">{formatDate(qr.allotment.date)}</div>
+                        </div>
+                        <div className="p-3 bg-surface-low border border-border-subtle min-w-0">
+                          <div className="text-label-sm uppercase text-ink-secondary">Entry Time</div>
+                          <div className="font-mono font-bold text-ink-primary mt-1 truncate">
+                            {formatTime(qr.entryTime)}
                           </div>
                         </div>
-                        <div className="p-3 bg-surface-low border border-border-subtle">
-                          <div className="text-label-sm uppercase text-ink-secondary">
-                            Vehicle Type
-                          </div>
+                        <div className="p-3 bg-surface-low border border-border-subtle min-w-0">
+                          <div className="text-label-sm uppercase text-ink-secondary">Vehicle Type</div>
                           <div className="font-medium text-ink-primary mt-1 truncate">
-                            {rec.vehicleTypeLabel || '—'}
+                            {qr.vehicleTypeLabel}
                           </div>
                         </div>
-                        <div className="p-3 bg-surface-low border border-border-subtle">
-                          <div className="text-label-sm uppercase text-ink-secondary">
-                            Reason / Type
-                          </div>
+                        <div className="p-3 bg-surface-low border border-border-subtle min-w-0">
+                          <div className="text-label-sm uppercase text-ink-secondary">Reason / Type</div>
                           <div className="font-medium text-ink-primary mt-1 capitalize truncate">
-                            {rec.entryReason} · {(rec.transactionType || 'normal').replace('_', ' ')}
+                            {rec.entryReason || 'inward'} · {(rec.transactionType || 'normal').replace('_', ' ')}
                           </div>
                         </div>
-                        <div className="p-3 bg-surface-low border border-border-subtle col-span-2 sm:col-span-1">
+                        <div className="p-3 bg-surface-low border border-border-subtle min-w-0">
                           <div className="text-label-sm uppercase text-ink-secondary">Driver</div>
                           <div className="font-medium text-ink-primary mt-1 truncate">
-                            {rec.driverName || '—'}
+                            {qr.driverName}
                           </div>
                         </div>
                       </div>
@@ -346,7 +355,7 @@ export function BayQrScannerPage({ session }) {
                       <div className="border border-border-subtle bg-surface-low overflow-hidden">
                         <div className="px-3 py-2 bg-primary text-primary-foreground flex items-center justify-between text-label-sm uppercase font-mono">
                           <span>Weighment Details</span>
-                          {wbRecord?.terminalId && <span>{wbRecord.terminalId}</span>}
+                          <span>{qr.weighment.terminalId}</span>
                         </div>
                         <div className="p-3 grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-body-sm">
                           <div>
@@ -354,11 +363,9 @@ export function BayQrScannerPage({ session }) {
                               Recorded Weight
                             </div>
                             <div className="font-mono font-bold text-ink-primary mt-0.5">
-                              {wbRecord?.weightKg > 0
-                                ? `${Number(wbRecord.weightKg).toLocaleString()} KG`
-                                : rec.transactionType === 'no_weighment'
-                                  ? 'No Weighment'
-                                  : '—'}
+                              {qr.weighment.weightKg > 0
+                                ? `${qr.weighment.weightKg.toLocaleString('en-IN')} KG`
+                                : 'No Weighment'}
                             </div>
                           </div>
                           <div>
@@ -366,7 +373,7 @@ export function BayQrScannerPage({ session }) {
                               First Weight Time
                             </div>
                             <div className="font-mono font-bold text-ink-primary mt-0.5">
-                              {rec.firstWeightTime || '—'}
+                              {qr.weighment.firstWeightTime ? formatTime(qr.weighment.firstWeightTime) : '—'}
                             </div>
                           </div>
                           <div className="col-span-2 sm:col-span-1">
@@ -374,12 +381,7 @@ export function BayQrScannerPage({ session }) {
                               Weighment Status
                             </div>
                             <div className="font-mono font-bold text-ink-primary mt-0.5">
-                              {wbRecord?.result ||
-                                (rec.firstWeightTime
-                                  ? 'RECORDED'
-                                  : rec.transactionType === 'no_weighment'
-                                    ? 'EXEMPT'
-                                    : 'PENDING')}
+                              {qr.weighment.result}
                             </div>
                           </div>
                         </div>
@@ -388,16 +390,15 @@ export function BayQrScannerPage({ session }) {
                       {/* Materials / Invoices List */}
                       <div className="border border-border-subtle bg-surface-low overflow-hidden">
                         <div className="px-3 py-2 bg-primary text-primary-foreground flex items-center justify-between text-label-sm uppercase font-mono">
-                          <span>Materials & Invoices</span>
-                          <span>{(rec.invoices || []).length} ITEM(S)</span>
+                          <span>Current Material & Invoice</span>
                         </div>
                         <div className="divide-y divide-border-subtle">
-                          {(rec.invoices || []).length === 0 ? (
+                          {shownInvoices.length === 0 ? (
                             <div className="p-3 text-body-sm text-ink-secondary">
                               No materials attached to this transaction.
                             </div>
                           ) : (
-                            rec.invoices.map((inv, idx) => (
+                            shownInvoices.map((inv, idx) => (
                               <div
                                 key={`${inv.invoiceNumber || idx}`}
                                 className="p-3 flex items-center justify-between gap-3 text-body-sm"
@@ -427,18 +428,18 @@ export function BayQrScannerPage({ session }) {
                                       {inv.materialName || 'Material'}
                                     </div>
                                     <div className="font-mono text-[11px] text-ink-secondary">
-                                      {inv.invoiceNumber || '—'} · {getCompanyLabel(inv.insideCompany)}
+                                      {getCompanyLabel(inv.insideCompany)}
                                     </div>
-                                    <PoNumberBadge invoice={inv} className="mt-0.5" />
+                                    <InvoiceRefBadges invoice={inv} className="mt-0.5" />
                                     {inv.weightTime && (
                                       <div className="font-mono text-[10px] text-ink-secondary mt-0.5">
-                                        WEIGHT TIME: <strong className="text-ink-primary">{inv.weightTime}</strong>
+                                        WEIGHT TIME: <strong className="text-ink-primary">{formatTime(inv.weightTime)}</strong>
                                       </div>
                                     )}
                                   </div>
                                 </div>
                                 <div className="font-mono font-bold text-ink-primary shrink-0">
-                                  {inv.quantity || '—'} {inv.unit || ''}
+                                  {formatQuantityKg(inv.quantity, inv.unit)}
                                 </div>
                               </div>
                             ))
@@ -449,12 +450,12 @@ export function BayQrScannerPage({ session }) {
                   )}
 
                   {/* Action Button */}
-                  <div className="mt-auto pt-2 shrink-0">
+                  <div className="mt-auto pt-2 shrink-0 flex flex-col sm:flex-row gap-2.5">
                     {statusOk && rec ? (
                       <button
                         type="button"
                         onClick={() => setConfirmOpen(true)}
-                        className="h-9 w-full rounded-none bg-[#0F766E] hover:bg-[#115E59] text-white font-semibold text-body-sm inline-flex items-center justify-center gap-2 transition-colors"
+                        className="h-9 flex-1 rounded-none bg-[#0F766E] hover:bg-[#115E59] text-white font-semibold text-body-sm inline-flex items-center justify-center gap-2 transition-colors"
                       >
                         <Icon name={isBayIn ? 'logout' : 'play_arrow'} size={18} />
                         {isBayIn ? 'Complete Bay (Bay Out)' : 'Start Bay Allocation'}
@@ -466,7 +467,7 @@ export function BayQrScannerPage({ session }) {
                           setScanResult(null);
                           setManualQrInput('');
                         }}
-                        className="h-9 w-full rounded-none bg-[#DC2626] hover:bg-[#B91C1C] text-white font-semibold text-body-sm inline-flex items-center justify-center gap-2 transition-colors"
+                        className="uws-btn-secondary rounded-none h-9 flex-1 text-body-sm"
                       >
                         <Icon name="close" size={18} />
                         Discard Scan

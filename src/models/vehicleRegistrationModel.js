@@ -108,39 +108,67 @@ export const BAY_MASTER = [
   },
 ];
 
-/** Deterministic demo PO number for seeded invoices that pre-date PO capture. */
-export function deriveSeedPoNumber(seedKey) {
+function hashKey(seedKey) {
   const str = String(seedKey || '');
   let hash = 0;
   for (let i = 0; i < str.length; i += 1) hash = (hash * 31 + str.charCodeAt(i)) % 90000;
-  return `INV-2026-${String(10000 + hash).padStart(5, '0')}`;
+  return 10000 + hash;
 }
 
-/** PO number to display for an invoice ('' when none recorded). */
-/** All PO numbers of a list of invoices, comma-separated ('—' if none). */
-export function getPoNumbersLabel(invoices) {
-  const list = (Array.isArray(invoices) ? invoices : [invoices])
-    .map((i) => getInvoicePoNumber(i))
-    .filter(Boolean);
+/** Deterministic demo PO number for invoices recorded without one. */
+export function deriveSeedPoNumber(seedKey) {
+  return `PO-2026-${hashKey(`po:${seedKey}`)}`;
+}
+
+/** Deterministic demo invoice number for invoices recorded without one. */
+export function deriveSeedInvoiceNumber(seedKey) {
+  return `INV-2026-${hashKey(`inv:${seedKey}`)}`;
+}
+
+function invoiceKey(inv) {
+  return inv.id || inv.invoiceNumber || inv.poNumber || inv.materialName || '';
+}
+
+/**
+ * PO number and invoice number are two separate fields of an invoice.
+ * Each getter returns the recorded value, or a stable demo value for older records.
+ */
+export function getInvoicePoNumber(inv) {
+  if (!inv) return '';
+  const po = inv.poNumber || inv.ocrData?.poNumber;
+  if (po) return po;
+  const key = invoiceKey(inv);
+  return key ? deriveSeedPoNumber(key) : '';
+}
+
+export function getInvoiceNumber(inv) {
+  if (!inv) return '';
+  const no = inv.invoiceNumber || inv.ocrData?.invoiceNumber;
+  if (no) return no;
+  const key = invoiceKey(inv);
+  return key ? deriveSeedInvoiceNumber(key) : '';
+}
+
+function joinUnique(invoices, getter) {
+  const list = (Array.isArray(invoices) ? invoices : [invoices]).map((i) => getter(i)).filter(Boolean);
   return list.length ? [...new Set(list)].join(', ') : '—';
 }
 
-export function getInvoicePoNumber(inv) {
-  if (!inv) return '';
-  if (inv.invoiceNumber) return inv.invoiceNumber;
-  if (inv.poNumber) return inv.poNumber;
-  // Seeded demo invoices pre-date invoice capture: derive a stable demo invoice number.
-  const id = String(inv.id || '');
-  if (id.toLowerCase().startsWith('inv-seed')) return deriveSeedPoNumber(id);
-  const invNo = String(inv.invoiceNumber || '');
-  if (/^INV-2026-\d+$/.test(invNo)) return deriveSeedPoNumber(invNo);
-  return '';
+/** All PO numbers of a list of invoices, comma-separated ('—' if none). */
+export function getPoNumbersLabel(invoices) {
+  return joinUnique(invoices, getInvoicePoNumber);
+}
+
+/** All invoice numbers of a list of invoices, comma-separated ('—' if none). */
+export function getInvoiceNumbersLabel(invoices) {
+  return joinUnique(invoices, getInvoiceNumber);
 }
 
 export function createEmptyInvoice() {
   return {
     id: `inv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     poNumber: '',
+    invoiceNumber: '',
     insideCompany: 'synthite_ind',
     outsideCompany: '',
     materialName: '',

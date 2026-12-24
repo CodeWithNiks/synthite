@@ -5,6 +5,7 @@ import { CustomDatePicker } from '../../components/common/CustomDatePicker';
 import { DataTable } from '../../components/common/DataTable';
 import { FilterBar, FilterSearchInput } from '../../components/common/FilterBar';
 import { Icon } from '../../components/common/Icon';
+import { ImagePreviewModal } from '../../components/common/ImagePreviewModal';
 import { Navbar } from '../../components/common/Navbar';
 import { Pagination } from '../../components/common/Pagination';
 import { SearchableSelect } from '../../components/common/SearchableSelect';
@@ -12,13 +13,23 @@ import { StatusBadge } from '../../components/common/StatusBadge';
 import { SummaryKpiStrip } from '../../components/common/SummaryKpiStrip';
 import { OperatorNavDrawer } from '../../drawers/common/OperatorNavDrawer';
 import { useDrawerState } from '../../hooks/useDrawerState';
-import { bayOpsHistoryService } from '../../services/bayOpsHistoryService';
+import { bayOpsHistoryService, getBayTypeLabel } from '../../services/bayOpsHistoryService';
+import { createMockBill, vehicleRegistrationService } from '../../services/vehicleRegistrationService';
 import { BAY_OPS_NAV } from './bayOpsNav';
+import { sortRows } from '../../utils/sortRows';
+import { getBayDisplay, getSessionBayId } from '../../utils/bayDisplay';
+
+const SORT_OPTIONS = [
+  { value: 'newest', label: 'Newest First', get: (r) => r.enteredAt, dir: 'desc' },
+  { value: 'oldest', label: 'Oldest First', get: (r) => r.enteredAt, dir: 'asc' },
+  { value: 'vehicle_asc', label: 'Vehicle No. (A–Z)', get: (r) => r.vehicleNumber, dir: 'asc' },
+  { value: 'vehicle_desc', label: 'Vehicle No. (Z–A)', get: (r) => r.vehicleNumber, dir: 'desc' },
+  { value: 'status', label: 'Bay Status', get: (r) => r.bayStatus, dir: 'asc' },
+];
 
 const STATUS_OPTIONS = [
   { value: 'BAY IN', label: 'BAY IN' },
-  { value: 'COMPLETED', label: 'COMPLETED' },
-  { value: 'REJECTED', label: 'REJECTED' },
+  { value: 'BAY OUT', label: 'BAY OUT' },
 ];
 
 const OPERATION_OPTIONS = [
@@ -26,23 +37,47 @@ const OPERATION_OPTIONS = [
   { value: 'loading', label: 'Loading' },
 ];
 
+const BAY_TYPE_OPTIONS = [
+  { value: 'normal', label: 'Normal Bay' },
+  { value: 'special', label: 'Special Micro-weighment' },
+];
+
+// Bay entries have only two statuses: BAY IN / BAY OUT.
 function getStatusVariant(status) {
-  if (status === 'COMPLETED') return 'success';
-  if (status === 'BAY IN') return 'teal';
-  if (status === 'REJECTED') return 'error';
-  return 'neutral';
+  return status === 'BAY IN' ? 'teal' : 'info';
 }
+
+const matchesBayType = (r, type) =>
+  type === 'all' || (type === 'special' ? Boolean(r.specialMicroWeighment) : !r.specialMicroWeighment);
 
 export function BayOpsRecordsPage({ session }) {
   const navigate = useNavigate();
   const [isDrawerOpen, setIsDrawerOpen] = useDrawerState();
-  const assignedBayId = session?.assignedBayId || 'BAY-01';
+  const assignedBayId = getSessionBayId(session) || 'BAY-01';
+  const assignedBay = getBayDisplay(assignedBayId);
 
   const [search, setSearch] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [endDate, setEndDate] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
   const [operationFilter, setOperationFilter] = useState('all');
+  const [previewImage, setPreviewImage] = useState(null);
+
+  // Opens the bill / invoice image of a bay entry (from its vehicle registration).
+  const openInvoice = (r) => {
+    const reg = vehicleRegistrationService.getByTxnNumber(r.txnNumber);
+    const invs = reg?.invoices || [];
+    const inv =
+      invs.find((i) => i.invoiceNumber === r.invoiceNumber || i.poNumber === r.poNumber) || invs[0] || null;
+    setPreviewImage({
+      src:
+        inv?.billImageDataUrl ||
+        createMockBill(r.materialName || 'Invoice', `${r.invoiceNumber || '—'} · ${r.poNumber || '—'}`),
+      title: `Invoice ${r.invoiceNumber || '—'} · PO ${r.poNumber || '—'}`,
+    });
+  };
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [bayTypeFilter, setBayTypeFilter] = useState('all');
+  const [sortBy, setSortBy] = useState(SORT_OPTIONS[0].value);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
@@ -54,9 +89,9 @@ export function BayOpsRecordsPage({ session }) {
   const stats = useMemo(() => {
     const total = allRecords.length;
     const bayIn = allRecords.filter((r) => r.bayStatus === 'BAY IN').length;
-    const completed = allRecords.filter((r) => r.bayStatus === 'COMPLETED').length;
-    const rejected = allRecords.filter((r) => r.bayStatus === 'REJECTED').length;
-    return { total, bayIn, completed, rejected };
+    const bayOut = allRecords.filter((r) => r.bayStatus === 'BAY OUT').length;
+    const special = allRecords.filter((r) => r.specialMicroWeighment).length;
+    return { total, bayIn, bayOut, special };
   }, [allRecords]);
 
   const filteredRecords = useMemo(() => {
@@ -65,26 +100,28 @@ export function BayOpsRecordsPage({ session }) {
       const dt = r.enteredAt ? r.enteredAt.slice(0, 10) : '';
       if (fromDate && dt < fromDate) return false;
       if (endDate && dt > endDate) return false;
-      if (statusFilter !== 'all' && r.bayStatus !== statusFilter) return false;
       if (operationFilter !== 'all' && r.operationType !== operationFilter) return false;
+      if (statusFilter !== 'all' && r.bayStatus !== statusFilter) return false;
+      if (!matchesBayType(r, bayTypeFilter)) return false;
       if (!q) return true;
       return (
-        `${r.id} ${r.txnNumber} ${r.vehicleNumber} ${r.poNumber} ${r.materialName} ${r.driverName}`
+        `${r.id} ${r.txnNumber} ${r.vehicleNumber} ${r.poNumber} ${r.invoiceNumber} ${r.materialName} ${r.driverName} ${getBayTypeLabel(r)}`
           .toLowerCase()
           .includes(q)
       );
     });
-  }, [allRecords, search, fromDate, endDate, statusFilter, operationFilter]);
+  }, [allRecords, search, fromDate, endDate, operationFilter, statusFilter, bayTypeFilter]);
 
+  const sortedRows = useMemo(() => sortRows(filteredRecords, sortBy, SORT_OPTIONS), [filteredRecords, sortBy]);
   const paginatedRecords = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
-    return filteredRecords.slice(start, start + pageSize);
-  }, [filteredRecords, currentPage, pageSize]);
+    return sortedRows.slice(start, start + pageSize);
+  }, [sortedRows, currentPage, pageSize]);
 
   const columns = [
     {
       key: 'id',
-      header: 'Entry ID',
+      header: 'Bay Entry ID',
       width: '13%',
       variant: 'id',
       secondary: (r) => r.txnNumber,
@@ -92,42 +129,56 @@ export function BayOpsRecordsPage({ session }) {
     {
       key: 'vehicleNumber',
       header: 'Vehicle',
-      width: '15%',
+      width: '13%',
       variant: 'mono',
       secondary: (r) => r.vehicleTypeLabel,
     },
     {
-      key: 'bayId',
-      header: 'Bay ID',
-      width: '11%',
-      variant: 'mono',
-      secondary: (r) => (r.specialMicroWeighment ? 'Special Micro' : 'Standard'),
+      key: 'bayType',
+      header: 'Bay Type',
+      width: '12%',
+      render: (r) => (
+        <StatusBadge variant={r.specialMicroWeighment ? 'purple' : 'neutral'}>
+          {r.specialMicroWeighment ? 'Special Micro' : 'Normal Bay'}
+        </StatusBadge>
+      ),
     },
     {
       key: 'operationType',
       header: 'Operation',
-      width: '11%',
+      width: '10%',
       value: (r) => (r.operationType === 'loading' ? 'Loading' : 'Unloading'),
       secondary: (r) => (r.entryMethod === 'QR' ? 'QR Scan' : 'Vehicle No'),
     },
     {
-      key: 'poNumber',
-      header: 'PO / Material',
-      width: '18%',
+      key: 'invoiceNumber',
+      header: 'Invoice / PO Number',
+      width: '14%',
       variant: 'mono',
-      secondary: (r) => r.materialName || '—',
+      secondary: (r) => r.poNumber || '—',
+    },
+    {
+      key: 'materialStatus',
+      header: 'Material Status',
+      width: '12%',
+      align: 'center',
+      render: (r) => (
+        <StatusBadge variant={r.productRejected ? 'error' : 'success'}>
+          {r.productRejected ? 'Rejected' : 'Fine'}
+        </StatusBadge>
+      ),
     },
     {
       key: 'bayStatus',
       header: 'Status',
-      width: '13%',
+      width: '10%',
       align: 'center',
-      render: (r) => <StatusBadge label={r.bayStatus} variant={getStatusVariant(r.bayStatus)} />,
+      render: (r) => <StatusBadge variant={getStatusVariant(r.bayStatus)}>{r.bayStatus}</StatusBadge>,
     },
     {
       key: 'enteredAt',
       header: 'Time',
-      width: '11%',
+      width: '9%',
       variant: 'code',
       value: (r) => formatDate(r.enteredAt),
       secondary: (r) => (r.enteredAt ? formatTime(r.enteredAt.slice(11, 16)) : ''),
@@ -135,21 +186,35 @@ export function BayOpsRecordsPage({ session }) {
     {
       key: 'action',
       header: 'Action',
-      width: '8%',
+      width: '7%',
       align: 'right',
       render: (r) => (
+        <div className="inline-flex items-center gap-0.5">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            openInvoice(r);
+          }}
+          className="inline-flex items-center justify-center p-1.5 text-primary hover:text-primary-container transition-colors"
+          aria-label="View PO / Invoice"
+          title="View PO / Invoice"
+        >
+          <Icon name="receipt_long" size={18} />
+        </button>
         <button
           type="button"
           onClick={(e) => {
             e.stopPropagation();
             navigate(`/bay-operator/records/${r.id}`);
           }}
-          className="inline-flex items-center justify-center p-1.5 text-primary hover:bg-secondary-container"
+          className="inline-flex items-center justify-center p-1.5 text-primary hover:text-primary-container transition-colors"
           aria-label="View Details"
           title="View Details"
         >
           <Icon name="open_in_new" size={18} />
         </button>
+        </div>
       ),
     },
   ];
@@ -169,7 +234,7 @@ export function BayOpsRecordsPage({ session }) {
           onToggleDrawer={() => setIsDrawerOpen((v) => !v)}
         />
 
-        <main className="flex-1 overflow-y-auto p-4 lg:p-6">
+        <main className="flex-1 min-w-0 overflow-y-auto p-4 lg:p-6">
           <div className="max-w-content mx-auto space-y-4">
             <div className="uws-card rounded-none p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -182,7 +247,7 @@ export function BayOpsRecordsPage({ session }) {
                   </span>
                 </div>
                 <div className="font-mono text-mono-sm text-ink-secondary mt-0.5">
-                  BAY: {assignedBayId} · {filteredRecords.length} RECORDS
+                  {(assignedBay?.name || assignedBayId).toUpperCase()} · {filteredRecords.length} RECORDS
                 </div>
               </div>
 
@@ -206,8 +271,11 @@ export function BayOpsRecordsPage({ session }) {
                   icon: 'receipt_long',
                   bg: 'bg-[#1D4ED8]',
                   ring: 'ring-[#1D4ED8]',
-                  selected: statusFilter === 'all',
-                  onClick: () => setStatusFilter('all'),
+                  selected: statusFilter === 'all' && bayTypeFilter === 'all',
+                  onClick: () => {
+                    setStatusFilter('all');
+                    setBayTypeFilter('all');
+                  },
                 },
                 {
                   key: 'BAY IN',
@@ -220,29 +288,37 @@ export function BayOpsRecordsPage({ session }) {
                   onClick: () => setStatusFilter((p) => (p === 'BAY IN' ? 'all' : 'BAY IN')),
                 },
                 {
-                  key: 'COMPLETED',
-                  label: 'COMPLETED',
-                  val: stats.completed,
-                  icon: 'check_circle',
-                  bg: 'bg-[#16A34A]',
-                  ring: 'ring-[#16A34A]',
-                  selected: statusFilter === 'COMPLETED',
-                  onClick: () => setStatusFilter((p) => (p === 'COMPLETED' ? 'all' : 'COMPLETED')),
+                  key: 'BAY OUT',
+                  label: 'BAY OUT',
+                  val: stats.bayOut,
+                  icon: 'logout',
+                  bg: 'bg-[#0369A1]',
+                  ring: 'ring-[#0369A1]',
+                  selected: statusFilter === 'BAY OUT',
+                  onClick: () => setStatusFilter((p) => (p === 'BAY OUT' ? 'all' : 'BAY OUT')),
                 },
                 {
-                  key: 'REJECTED',
-                  label: 'REJECTED',
-                  val: stats.rejected,
-                  icon: 'cancel',
-                  bg: 'bg-[#DC2626]',
-                  ring: 'ring-[#DC2626]',
-                  selected: statusFilter === 'REJECTED',
-                  onClick: () => setStatusFilter((p) => (p === 'REJECTED' ? 'all' : 'REJECTED')),
+                  key: 'SPECIAL',
+                  label: 'SPECIAL MICRO',
+                  val: stats.special,
+                  icon: 'scale',
+                  bg: 'bg-[#7C3AED]',
+                  ring: 'ring-[#7C3AED]',
+                  selected: bayTypeFilter === 'special',
+                  onClick: () => setBayTypeFilter((p) => (p === 'special' ? 'all' : 'special')),
                 },
               ]}
             />
 
-            <FilterBar columnsClass="sm:grid-cols-2 lg:grid-cols-5">
+            <FilterBar
+    columnsClass="sm:grid-cols-2 lg:grid-cols-4"
+    sortOptions={SORT_OPTIONS}
+    sortValue={sortBy}
+    onSortChange={(v) => {
+      setSortBy(v);
+      setCurrentPage(1);
+    }}
+  >
               <FilterSearchInput
                 value={search}
                 onChange={setSearch}
@@ -262,10 +338,24 @@ export function BayOpsRecordsPage({ session }) {
               />
               <SearchableSelect
                 value={operationFilter}
-                onChange={setOperationFilter}
+                onChange={(v) => {
+                  setOperationFilter(v);
+                  setCurrentPage(1);
+                }}
                 options={OPERATION_OPTIONS}
                 allLabel="All Operations"
                 placeholder="Operation"
+                searchable={false}
+              />
+              <SearchableSelect
+                value={bayTypeFilter}
+                onChange={(v) => {
+                  setBayTypeFilter(v);
+                  setCurrentPage(1);
+                }}
+                options={BAY_TYPE_OPTIONS}
+                allLabel="All Bay Types"
+                placeholder="Bay Type"
                 searchable={false}
               />
               <SearchableSelect
@@ -279,11 +369,11 @@ export function BayOpsRecordsPage({ session }) {
             </FilterBar>
 
             <DataTable
-              minWidth={920}
+              minWidth={1060}
               columns={columns}
               rows={paginatedRecords}
               rowKey={(r) => r.id}
-              onRowClick={(r) => navigate(`/bay-operator/records/${r.id}`)}
+
               emptyMessage="No bay entry records match the selected filters."
             />
 
@@ -297,6 +387,8 @@ export function BayOpsRecordsPage({ session }) {
           </div>
         </main>
       </div>
+
+      <ImagePreviewModal image={previewImage} onClose={() => setPreviewImage(null)} />
     </div>
   );
 }

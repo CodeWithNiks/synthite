@@ -53,7 +53,7 @@ export function RejectProductModal({ isOpen, vehicleNumber, onClose, onConfirm }
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Reject Product"
+      aria-label="Reject Material"
     >
       <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
       <form
@@ -64,7 +64,7 @@ export function RejectProductModal({ isOpen, vehicleNumber, onClose, onConfirm }
         <div className="px-5 py-3.5 bg-[#DC2626] text-white flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Icon name="block" size={20} />
-            <h3 className="font-display text-title-md font-bold">Reject Product</h3>
+            <h3 className="font-display text-title-md font-bold">Reject Material</h3>
           </div>
           <button
             type="button"
@@ -81,7 +81,7 @@ export function RejectProductModal({ isOpen, vehicleNumber, onClose, onConfirm }
           {vehicleNumber && (
             <div className="flex items-center justify-between gap-2 text-body-sm">
               <span className="text-ink-secondary">Vehicle Number</span>
-              <span className="inline-block bg-[#FACC15] text-[#0F172A] border border-[#0F172A] px-2.5 py-0.5 font-mono text-mono-sm font-bold tracking-wider">
+              <span className="uws-pill bg-[#FACC15] text-[#0F172A] border-[#0F172A] font-mono">
                 {vehicleNumber}
               </span>
             </div>

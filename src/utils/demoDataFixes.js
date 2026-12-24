@@ -3,11 +3,18 @@
  * Seeded records keep old values after the seed source is corrected, so stored
  * copies are patched here once at start-up.
  */
-const FIXES_FLAG = 'uws_demo_data_fixes_v1';
+const FIXES_FLAG = 'uws_demo_data_fixes_v3';
 
-// Malformed seeded plate numbers → corrected Indian-format numbers.
+// Stored demo values → corrected values (malformed plates, renamed labels).
 const PLATE_FIXES = {
   KL17P91015: 'KL17P9101',
+  // company category labels
+  '"Inside Company"': '"Serving Company"',
+  '"Vendor / Outside"': '"Vendor Company"',
+  // gate operator role names
+  '"Main Exit Gate Operator"': '"Gate Exit Operator"',
+  '"Main Entry Gate Operator"': '"Gate Entry Operator"',
+  '"Main Exit Gate Clearance"': '"Gate Exit Clearance"',
 };
 
 export function applyDemoDataFixes() {

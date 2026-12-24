@@ -51,6 +51,7 @@ export function WeighbridgeQrSlipStep({
   session,
   onBack,
   onReset,
+  onRestart,
 }) {
   const skipQr = previousStatus === 'EXITED' || previousStatus === 'PREMISES';
   const qrId = `UWS-QR-${record?.txnNumber?.replace('SYN-', '') || 'WB04'}-${session?.terminalId?.slice(-4) || 'WB04'}`;
@@ -117,26 +118,26 @@ export function WeighbridgeQrSlipStep({
       {/* Top Right Actions */}
       <div className="shrink-0 flex flex-wrap items-center justify-end gap-2.5">
         {!skipQr && printStatus === 'printing' && (
-          <span className="h-9 px-3 inline-flex items-center gap-1.5 border text-[12px] font-semibold bg-[#2563EB] text-white border-[#2563EB]">
-            <Icon name="print" size={16} className="animate-pulse" />
+          <span className="h-7 px-2.5 inline-flex items-center gap-1.5 border text-[11.5px] font-bold bg-[#2563EB] text-white border-[#1D4ED8]">
+            <Icon name="print" size={14} className="animate-pulse" />
             Printing QR Slip...
           </span>
         )}
         {!skipQr && printStatus === 'failed' && (
-          <span className="h-9 px-3 inline-flex items-center gap-1.5 bg-[#DC2626] text-white text-[12px] font-semibold">
-            <Icon name="error" size={16} />
+          <span className="h-7 px-2.5 border inline-flex items-center gap-1.5 bg-[#DC2626] text-white border-[#B91C1C] text-[11.5px] font-bold">
+            <Icon name="error" size={14} />
             Printing failed — retrying automatically...
           </span>
         )}
         {!skipQr && printStatus === 'done' && (
-          <span className="h-9 px-3 inline-flex items-center gap-1.5 border text-[12px] font-semibold bg-[#16A34A] text-white border-[#16A34A]">
-            <Icon name="check_circle" size={16} />
+          <span className="h-7 px-2.5 inline-flex items-center gap-1.5 border text-[11.5px] font-bold bg-[#16A34A] text-white border-[#15803D]">
+            <Icon name="check_circle" size={14} />
             QR Slip Printed
           </span>
         )}
 
         {printStatus === 'done' && nextVehicleSeconds !== null && (
-          <span className="h-9 px-3 inline-flex items-center border text-[12px] font-semibold bg-[#0D9488] text-white border-[#0D9488]">
+          <span className="h-7 px-2.5 inline-flex items-center border text-[11.5px] font-bold bg-[#0D9488] text-white border-[#0F766E]">
             Automatically proceeding in{' '}
             <strong className="font-mono ml-1">{nextVehicleSeconds} sec</strong>
           </span>
@@ -157,10 +158,21 @@ export function WeighbridgeQrSlipStep({
           </button>
         )}
 
+        {onRestart && (
+          <button
+            type="button"
+            onClick={onRestart}
+            className="h-9 px-4 rounded-none bg-gradient-to-r from-[#6D28D9] to-[#A855F7] hover:from-[#5B21B6] hover:to-[#9333EA] text-white font-semibold text-body-sm inline-flex items-center gap-1.5 shadow-sm transition-colors shrink-0"
+          >
+            <Icon name="restart_alt" size={16} />
+            Restart New
+          </button>
+        )}
+
         <button
           type="button"
           onClick={onReset}
-          className="h-9 px-4 rounded-none bg-[#14B8A6] hover:bg-[#0D9488] text-white font-semibold text-body-sm inline-flex items-center gap-1.5 shrink-0"
+          className="h-9 px-4 rounded-none bg-[#14B8A6] hover:bg-[#0F766E] transition-colors text-white font-semibold text-body-sm inline-flex items-center gap-1.5 shrink-0"
         >
           <Icon name="arrow_forward" size={17} />
           Proceed Now

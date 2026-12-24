@@ -57,7 +57,7 @@ const DEMO_OPERATORS = [
     email: 'exit@synthite.local',
     password: 'exit2026',
     operatorName: 'Manoj Pillai',
-    role: 'Main Exit Gate Operator',
+    role: 'Gate Exit Operator',
   },
   {
     operatorId: 'BQR-701',
@@ -117,7 +117,7 @@ export const authService = {
     const isWeighbridgeOperatorRole = credentials.role === 'Weighbridge Operator';
     const isMainGateRole =
       credentials.role === 'Gate Entry Operator' || credentials.role === 'Main Entry Gate Operator';
-    const isExitGateRole = credentials.role === 'Main Exit Gate Operator';
+    const isExitGateRole = credentials.role === 'Gate Exit Operator' || credentials.role === 'Main Exit Gate Operator';
     const isBayQrRole = credentials.role === 'Bay QR Scanner';
     const isBayOpRole = credentials.role === 'Microweighment Operator' || credentials.role === 'Bay Operator';
     const isAdminRole = credentials.role === 'Admin';
@@ -170,6 +170,7 @@ export const authService = {
       plantName: plant.name,
       shiftId: credentials.shiftId || 'SHIFT-A',
       terminalId: `${plant.code}-${termSuffix}`,
+      assignedBayId: credentials.role === 'Bay Operator' ? matched?.assignedBayId || 'BAY-01' : '',
     });
 
     localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
@@ -188,7 +189,7 @@ export const authService = {
     const isWeighbridgeOperatorRole = role === 'Weighbridge Operator';
     const isMainGateRole =
       role === 'Gate Entry Operator' || role === 'Main Entry Gate Operator';
-    const isExitGateRole = role === 'Main Exit Gate Operator';
+    const isExitGateRole = role === 'Gate Exit Operator' || role === 'Main Exit Gate Operator';
     const isBayQrRole = role === 'Bay QR Scanner';
     const isBayOpRole = role === 'Microweighment Operator' || role === 'Bay Operator';
     const isAdminRole = role === 'Admin';
@@ -236,6 +237,7 @@ export const authService = {
                     ? 'ADMIN01'
                     : 'WB01'
       }`,
+      assignedBayId: role === 'Bay Operator' ? 'BAY-01' : '',
     });
 
     localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));

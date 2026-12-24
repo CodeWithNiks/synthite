@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { getInvoiceNumber, getInvoicePoNumber } from '../../models/vehicleRegistrationModel';
 import { formatDateTime, formatTime } from '../../utils/dateFormat';
 import { weighbridgeRecordsService } from '../../services/weighbridgeRecordsService';
 import { Icon } from '../common/Icon';
@@ -8,6 +9,16 @@ import { SearchableSelect } from '../common/SearchableSelect';
 import { StatusBadge } from '../common/StatusBadge';
 import { SummaryKpiStrip } from '../common/SummaryKpiStrip';
 import { FilterBar, FilterSearchInput } from '../common/FilterBar';
+import { sortRows } from '../../utils/sortRows';
+
+const SORT_OPTIONS = [
+  { value: 'newest', label: 'Newest First', get: (r) => r.recordedAt, dir: 'desc' },
+  { value: 'oldest', label: 'Oldest First', get: (r) => r.recordedAt, dir: 'asc' },
+  { value: 'vehicle_asc', label: 'Vehicle No. (A–Z)', get: (r) => r.vehicleNumber, dir: 'asc' },
+  { value: 'vehicle_desc', label: 'Vehicle No. (Z–A)', get: (r) => r.vehicleNumber, dir: 'desc' },
+  { value: 'weight_desc', label: 'Weight (High–Low)', get: (r) => Number(r.weightKg) || 0, dir: 'desc' },
+  { value: 'weight_asc', label: 'Weight (Low–High)', get: (r) => Number(r.weightKg) || 0, dir: 'asc' },
+];
 
 const INITIAL_STATUS_OPTIONS = [
   { value: 'WEIGHMENT BRIDGE', label: 'WEIGHMENT BRIDGE' },
@@ -107,6 +118,7 @@ export function WeighbridgeRecordsView({
   const [statusFilter, setStatusFilter] = useState('all');
   const [resultFilter, setResultFilter] = useState('all');
   const [wbFilter, setWbFilter] = useState('all');
+  const [sortBy, setSortBy] = useState(SORT_OPTIONS[0].value);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
@@ -139,10 +151,11 @@ export function WeighbridgeRecordsView({
   }, [records, search, statusFilter, resultFilter, wbFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const sortedRows = useMemo(() => sortRows(filtered, sortBy, SORT_OPTIONS), [filtered, sortBy]);
   const pagedRecords = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
-    return filtered.slice(start, start + pageSize);
-  }, [filtered, currentPage, pageSize]);
+    return sortedRows.slice(start, start + pageSize);
+  }, [sortedRows, currentPage, pageSize]);
 
   if (selectedRecord) {
     return (
@@ -307,7 +320,7 @@ export function WeighbridgeRecordsView({
                   </span>
                   <StatusBadge
                     variant={getStatusVariant(selectedRecord.initialStatus)}
-                    className="w-[155px] h-7 justify-center"
+                    className="w-[155px]"
                   >
                     {selectedRecord.initialStatus}
                   </StatusBadge>
@@ -436,10 +449,19 @@ export function WeighbridgeRecordsView({
 
                   <div className="border border-border-subtle bg-surface-low p-3 space-y-1">
                     <div className="text-label-sm uppercase text-ink-secondary font-bold">
+                      PO Number
+                    </div>
+                    <div className="font-mono font-bold text-ink-primary">
+                      {getInvoicePoNumber(selectedRecord.currentInvoice) || '—'}
+                    </div>
+                  </div>
+
+                  <div className="border border-border-subtle bg-surface-low p-3 space-y-1">
+                    <div className="text-label-sm uppercase text-ink-secondary font-bold">
                       Invoice Number
                     </div>
                     <div className="font-mono font-bold text-ink-primary">
-                      {selectedRecord.currentInvoice?.invoiceNumber || 'Null'}
+                      {getInvoiceNumber(selectedRecord.currentInvoice) || '—'}
                     </div>
                   </div>
 
@@ -449,9 +471,7 @@ export function WeighbridgeRecordsView({
                     </div>
                     <div className="font-mono font-bold text-primary">
                       {selectedRecord.weightKg > 0
-                        ? `${selectedRecord.weightKg.toLocaleString()} KG (${(
-                            selectedRecord.weightKg / 1000
-                          ).toFixed(2)} MT)`
+                        ? `${selectedRecord.weightKg.toLocaleString()} KG`
                         : '—'}
                     </div>
                   </div>
@@ -748,7 +768,7 @@ export function WeighbridgeRecordsView({
                                   href={`/weighbridge-operator/records/${rec.id}`}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="h-8 w-8 border border-border-subtle bg-surface-bright hover:bg-secondary-container inline-flex items-center justify-center text-primary"
+                                  className="h-8 w-8 hover:text-primary-container transition-colors inline-flex items-center justify-center text-primary"
                                   title="Open in New Tab"
                                   aria-label={`Open ${rec.id} in new tab`}
                                 >
@@ -777,8 +797,8 @@ export function WeighbridgeRecordsView({
 
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-3 animate-surface-enter">
-      {/* Top Bar */}
-      <div className="shrink-0 flex flex-wrap items-center justify-between gap-2.5">
+      {/* Header Card */}
+      <div className="shrink-0 uws-card rounded-none p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           {onBackIdle ? (
             <button
@@ -791,7 +811,7 @@ export function WeighbridgeRecordsView({
             </button>
           ) : null}
           <div>
-            <h2 className="font-display text-headline-md text-ink-primary">
+            <h2 className="font-display text-headline-lg text-ink-primary">
               Weighment Records
             </h2>
             <div className="font-mono text-mono-sm text-primary font-bold">
@@ -848,7 +868,14 @@ export function WeighbridgeRecordsView({
       />
 
       {/* Filters */}
-      <FilterBar columnsClass="sm:grid-cols-2 lg:grid-cols-4">
+      <FilterBar
+    sortOptions={SORT_OPTIONS}
+    sortValue={sortBy}
+    onSortChange={(v) => {
+      setSortBy(v);
+      setCurrentPage(1);
+    }}
+  >
         <FilterSearchInput
           value={search}
           onChange={(v) => {
@@ -943,7 +970,7 @@ export function WeighbridgeRecordsView({
                   <td className="px-4 py-2.5">
                     <StatusBadge
                       variant={getStatusVariant(rec.initialStatus)}
-                      className="w-[155px] h-7 justify-center"
+                      className="w-[155px]"
                     >
                       {rec.initialStatus}
                     </StatusBadge>
@@ -959,9 +986,6 @@ export function WeighbridgeRecordsView({
                     >
                       {isAllocated ? 'Yes' : 'No'}
                     </span>
-                    <div className="font-mono text-mono-sm text-ink-secondary mt-0.5 whitespace-nowrap">
-                      {rec.allottedId || 'Null'}
-                    </div>
                   </td>
                   <td className="px-4 py-2.5 font-mono font-semibold">
                     <span
@@ -987,7 +1011,7 @@ export function WeighbridgeRecordsView({
                     <button
                       type="button"
                       onClick={() => onSelectRecord?.(rec)}
-                      className="h-8 w-8 border border-border-subtle bg-surface-bright hover:bg-secondary-container inline-flex items-center justify-center text-primary"
+                      className="h-8 w-8 hover:text-primary-container transition-colors inline-flex items-center justify-center text-primary"
                       title="View Record Details"
                       aria-label="View Record Details"
                     >

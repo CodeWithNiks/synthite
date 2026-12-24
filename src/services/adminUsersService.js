@@ -39,10 +39,10 @@ export const USER_ROLES = [
   },
   {
     code: 'ROL-06',
-    value: 'Main Exit Gate Operator',
-    label: 'Main Exit Gate Operator',
+    value: 'Gate Exit Operator',
+    label: 'Gate Exit Operator',
     assignmentType: 'none',
-    scope: 'Main Exit Gate Clearance',
+    scope: 'Gate Exit Clearance',
   },
   {
     code: 'ROL-07',
@@ -135,7 +135,7 @@ const SEED_USERS = [
     id: 'USR-006',
     operatorId: 'EXIT-601',
     name: 'Manoj Pillai',
-    role: 'Main Exit Gate Operator',
+    role: 'Gate Exit Operator',
     assignedWeighbridgeId: '',
     assignedBayId: '',
     active: true,

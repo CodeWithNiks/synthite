@@ -8,7 +8,7 @@ export function BayOperatorHomePage({ session }) {
     <div className="min-h-screen bg-surface text-ink-primary flex flex-col">
       <Navbar session={session} />
 
-      <main className="flex-1 flex items-center justify-center p-4 lg:p-6">
+      <main className="flex-1 min-w-0 flex items-center justify-center p-4 lg:p-6">
         <section className="w-full max-w-[480px] text-center space-y-6 animate-surface-enter">
           <div className="mx-auto w-14 h-14 border flex items-center justify-center bg-primary text-white border-primary">
             <Icon name="warehouse" size={30} />
@@ -31,13 +31,6 @@ export function BayOperatorHomePage({ session }) {
             >
               <Icon name="play_arrow" size={20} />
               Start New Bay Operation
-            </Link>
-            <Link
-              to="/microweighment-operator/history"
-              className="w-full sm:w-auto min-w-[160px] h-11 px-5 rounded-none uws-btn-primary font-semibold text-body-md inline-flex items-center justify-center gap-2"
-            >
-              <Icon name="list_alt" size={20} />
-              Listing
             </Link>
           </div>
         </section>

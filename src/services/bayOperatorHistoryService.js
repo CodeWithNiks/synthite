@@ -4,8 +4,9 @@ import {
   createPlateCanvasDataUrl,
   vehicleRegistrationService,
 } from './vehicleRegistrationService';
+import { getDemoWeighments } from '../utils/demoBayOperations';
 
-const BAY_OP_HISTORY_KEY = 'synthite_uws_bay_op_history_v4';
+const BAY_OP_HISTORY_KEY = 'synthite_uws_bay_op_history_v7';
 
 function makeMicroSnapshot(plate, weightKg, timestamp, anomaly = false) {
   const safeWeight = Number(weightKg || 0).toFixed(2);
@@ -45,12 +46,14 @@ function makeBillSvg(material, invoiceNumber) {
 
 function buildSeedHistory() {
   const baseVehicles = vehicleRegistrationService.getAll().slice(0, 12);
+  // Camera anomalies that stopped a weighment (the run is kept as an anomaly weighment).
   const anomalies = [
-    'Container count mismatch detected by AI camera',
-    'Unlisted pallet object found on weighing platform',
-    'Foreign object / partial load detected during screening',
-    'Weight fluctuation exceeded tolerance threshold',
+    'Items on the weighing platform were moved after the weight was captured',
+    'Weighment altered — material added or removed during capture',
+    'Person interfered with the items on the weighing platform',
+    'Camera view blocked or covered during weighment',
   ];
+  const daysAgo = (n) => new Date(Date.now() - 86400000 * n).toISOString().slice(0, 10);
   const rejections = [
     'Quality check failed',
     'Damaged packaging / leakage',
@@ -59,7 +62,7 @@ function buildSeedHistory() {
 
   const today = new Date().toISOString().slice(0, 10);
 
-  return baseVehicles.flatMap((v, idx) => {
+  const rows = baseVehicles.flatMap((v, idx) => {
     const isRejected = idx === 3 || idx === 9;
     const isBayIn = idx === 2 || idx === 6 || idx === 10;
     const isUnloading = isRejected ? true : idx % 3 !== 0;
@@ -81,9 +84,9 @@ function buildSeedHistory() {
               palletTareKg: 25,
               totalTareKg: 70,
               netWeightKg: 350 + idx * 35,
-              microScreeningStatus: hasAnomaly ? 'ANOMALY' : 'OK',
-              anomalyDetected: hasAnomaly,
-              anomalyReason: hasAnomaly ? anomalies[idx % anomalies.length] : '',
+              microScreeningStatus: 'OK',
+              anomalyDetected: false,
+              anomalyReason: '',
               containers: [
                 {
                   value: 'wooden-crate-std',
@@ -106,7 +109,7 @@ function buildSeedHistory() {
                 v.vehicleNumber,
                 420 + idx * 35,
                 `09:${10 + (idx % 40)}:18`,
-                hasAnomaly
+                false
               ),
             },
             ...(idx % 2 === 0
@@ -151,6 +154,40 @@ function buildSeedHistory() {
                 ]
               : []),
           ];
+
+    // Anomaly weighment: an earlier run of 2 weights stopped at Weight 2 by the camera, then
+    // restarted from Weight 1. Its weights are kept but never counted in the totals.
+    const anomalyReason = anomalies[idx % anomalies.length];
+    const anomalyWeighments = hasAnomaly
+      ? [
+          {
+            id: `ANOM-SEED-${idx}`,
+            run: 1,
+            at: `${daysAgo(idx % 4)}T03:30:00.000Z`,
+            anomalyIndex: 2,
+            weights: [1, 2].map((n) => {
+              const gross = 390 + idx * 30 + n * 15;
+              const isAnomaly = n === 2;
+              return {
+                id: `MW-ANOM-${idx}-${n}`,
+                index: n,
+                time: `08:${String(40 + n * 6).padStart(2, '0')}`,
+                grossWeightKg: gross,
+                containerTareKg: 45,
+                palletTareKg: 25,
+                totalTareKg: 70,
+                netWeightKg: gross - 70,
+                microScreeningStatus: isAnomaly ? 'ANOMALY' : 'OK',
+                anomalyDetected: isAnomaly,
+                anomalyReason: isAnomaly ? anomalyReason : '',
+                containers: [],
+                pallets: [],
+                imageDataUrl: makeMicroSnapshot(v.vehicleNumber, gross, `08:${40 + n * 6}:05`, isAnomaly),
+              };
+            }),
+          },
+        ]
+      : [];
 
     const totalGrossKg = weights.reduce((s, w) => s + w.grossWeightKg, 0);
     const totalTareKg = weights.reduce((s, w) => s + w.totalTareKg, 0);
@@ -204,14 +241,14 @@ function buildSeedHistory() {
       vehicleNumber: v.vehicleNumber || `KL07CX${4800 + idx}`,
       vehicleTypeLabel: v.vehicleTypeLabel || '20 ft Container',
       transactionType: v.transactionType || 'normal',
-      allottedBay: v.allotment?.bayId || `Bay 0${(idx % 5) + 1}`,
+      allottedBay: v.allotment?.bayId || `Bay 0${(idx % 2) + 1}`,
       operationType,
       specialMicroWeighment,
       status,
       hasAnomaly,
-      anomalySummary: hasAnomaly ? anomalies[idx % anomalies.length] : '',
+      anomalySummary: hasAnomaly ? `Anomaly Weighment 1: Weight 2 — ${anomalyReason}` : '',
       rejectionReason: isRejected ? rejections[idx % rejections.length] : '',
-      date: today,
+      date: isBayIn ? today : daysAgo(idx % 4),
       startedAt: `09:${String((idx + invIdx * 12) % 50).padStart(2, '0')}`,
       completedAt: isBayIn ? '' : `10:${String((idx + 10 + invIdx * 12) % 55).padStart(2, '0')}`,
       driverName: v.driverName || 'Rajesh Kumar',
@@ -223,26 +260,176 @@ function buildSeedHistory() {
       driverPhotoDataUrl: v.driverPhotoDataUrl || createMockDriverPhoto(v.driverName || 'RK'),
       invoices: [singleInv],
       weights,
+      anomalyWeighments,
       totalGrossKg,
       totalTareKg,
       totalNetKg,
     }));
   });
+  return [...getDemoWeighments(), ...buildAnomalySeedRecords(), ...rows];
+}
+
+// Dedicated demo records with anomaly weighments for every bay (Bay 01–05), so each bay
+// operator always sees anomalies. Anomaly weights are kept but never counted in totals.
+function buildAnomalySeedRecords() {
+  const reasons = [
+    "Items on the weighing platform were moved after the weight was captured",
+    "Weighment altered — material added or removed during capture",
+    "Person interfered with the items on the weighing platform",
+    "Camera view blocked or covered during weighment",
+    "Camera position changed — scene does not match the weighment",
+  ];
+  const vehicles = [
+    ["KL07BX2214", "Anil Varghese", "9847022114", "Cardamom Grade A", "Kerala Agro Traders"],
+    ["TN38CK5521", "Murugan S", "9442155210", "Dried Ginger", "Spice Valley Farms"],
+    ["KA05MN7730", "Prakash Rao", "9845077301", "Raw Black Pepper", "Malabar Spice Farms"],
+    ["KL40AB3308", "Shibu Thomas", "9847330812", "Turmeric Finger", "Idukki Growers Co-op"],
+    ["KL11DE6645", "Ramesh Nair", "9846645123", "Clove Bud Whole", "Western Ghats Exports"],
+  ];
+  const daysAgo = (n) => new Date(Date.now() - 86400000 * n).toISOString().slice(0, 10);
+  const mkWeight = (plate, prefix, n, gross, tare, time, anomalyReason = "") => ({
+    id: `${prefix}-${n}`,
+    index: n,
+    time,
+    grossWeightKg: gross,
+    containerTareKg: Math.round(tare * 0.6),
+    palletTareKg: tare - Math.round(tare * 0.6),
+    totalTareKg: tare,
+    netWeightKg: gross - tare,
+    microScreeningStatus: anomalyReason ? "ANOMALY" : "OK",
+    anomalyDetected: Boolean(anomalyReason),
+    anomalyReason,
+    containers: [
+      { value: "wooden-crate-std", label: "Wooden Crate (Standard)", weightKg: Math.round(tare * 0.6), dimensions: "120 × 100 × 90 cm", count: 1 },
+    ],
+    pallets: [
+      { value: "euro-pallet-epal", label: "Euro Wooden Pallet (EPAL)", weightKg: tare - Math.round(tare * 0.6), dimensions: "120 × 80 × 14.4 cm", count: 1 },
+    ],
+    imageDataUrl: makeMicroSnapshot(plate, gross, `${time}:12`, Boolean(anomalyReason)),
+  });
+
+  const out = [];
+  for (let bay = 1; bay <= 5; bay += 1) {
+    for (let k = 0; k < 2; k += 1) {
+      const seq = bay * 10 + k;
+      const [plateBase, driverName, driverPhone, material, vendor] = vehicles[(bay + k) % vehicles.length];
+      const plate = plateBase.slice(0, -2) + String(10 + seq).slice(-2);
+      const runs = k === 0 ? 1 : 2; // second record had two anomaly restarts
+      const anomalyWeighments = Array.from({ length: runs }, (_, r) => {
+        const count = r === 0 ? 2 : 3; // run 1 stopped at Weight 2, run 2 at Weight 3
+        const reason = reasons[(seq + r) % reasons.length];
+        return {
+          id: `ANOM-BAY${bay}-${k}-${r + 1}`,
+          run: r + 1,
+          at: `${daysAgo(k + bay % 3)}T0${3 + r}:15:00.000Z`,
+          anomalyIndex: count,
+          weights: Array.from({ length: count }, (_, i) =>
+            mkWeight(
+              plate,
+              `MW-ANOM-B${bay}-${k}-${r + 1}`,
+              i + 1,
+              400 + seq * 7 + i * 22,
+              60 + i * 5,
+              `0${8 + r}:${String(10 + i * 9).padStart(2, "0")}`,
+              i + 1 === count ? reason : ""
+            )
+          ),
+        };
+      });
+      const weights = [1, 2, 3].map((n) =>
+        mkWeight(plate, `MW-OK-B${bay}-${k}`, n, 420 + seq * 9 + n * 30, 55 + n * 6, `10:${String(5 + n * 11).padStart(2, "0")}`)
+      );
+      const invoiceNumber = `INV-2026-${(70000 + seq * 37).toString().slice(0, 5)}`;
+      const poNumber = `PO-2026-${(50000 + seq * 53).toString().slice(0, 5)}`;
+      out.push({
+        id: `BAYOP-ANOM-${bay}-${k + 1}`,
+        vehicleRecordId: "",
+        txnNumber: `SYN-2026-${3000 + seq}`,
+        vehicleNumber: plate,
+        vehicleTypeLabel: k === 0 ? "20 ft Container" : "12-Wheeler Truck",
+        transactionType: "normal",
+        allottedBay: `Bay 0${bay}`,
+        operationType: "unloading",
+        specialMicroWeighment: true,
+        status: "COMPLETED",
+        hasAnomaly: true,
+        anomalySummary: anomalyWeighments
+          .map((g) => `Anomaly Weighment ${g.run}: Weight ${g.anomalyIndex}`)
+          .join(" · "),
+        rejectionReason: "",
+        date: daysAgo(k + (bay % 3)),
+        startedAt: `0${8 + k}:05`,
+        completedAt: `1${k}:40`,
+        driverName,
+        driverPhone,
+        driverLicense: `KL07${20190000 + seq * 131}`,
+        isLocalDriver: k === 0,
+        plateImageDataUrl: createPlateCanvasDataUrl(plate),
+        plateCroppedDataUrl: createCroppedPlateDataUrl(plate),
+        driverPhotoDataUrl: createMockDriverPhoto(driverName.split(" ").map((p) => p[0]).join("").slice(0, 2)),
+        invoices: [
+          {
+            id: `INV-ANOM-${bay}-${k}`,
+            invoiceNumber,
+            poNumber,
+            insideCompany: "synthite_ind",
+            outsideCompany: vendor,
+            materialName: material,
+            quantity: String(1200 + seq * 10),
+            unit: "KG",
+            billImageDataUrl: makeBillSvg(material, invoiceNumber),
+          },
+        ],
+        weights,
+        anomalyWeighments,
+        totalGrossKg: weights.reduce((t, w) => t + w.grossWeightKg, 0),
+        totalTareKg: weights.reduce((t, w) => t + w.totalTareKg, 0),
+        totalNetKg: weights.reduce((t, w) => t + w.netWeightKg, 0),
+      });
+    }
+  }
+  return out;
+}
+
+// In-memory copy so the app keeps working even when localStorage is full.
+let memoryHistory = null;
+
+// Older versions of this list are removed from localStorage to free space.
+function pruneLegacyHistoryKeys() {
+  try {
+    for (let v = 1; v < 7; v += 1) localStorage.removeItem(`synthite_uws_bay_op_history_v${v}`);
+  } catch {
+    // ignore
+  }
+}
+
+function persistHistory(list) {
+  memoryHistory = list;
+  try {
+    localStorage.setItem(BAY_OP_HISTORY_KEY, JSON.stringify(list));
+  } catch {
+    // QuotaExceededError: keep the in-memory copy without crashing
+  }
 }
 
 export const bayOperatorHistoryService = {
   getAll() {
+    if (memoryHistory) return memoryHistory;
+    pruneLegacyHistoryKeys();
     try {
       const raw = localStorage.getItem(BAY_OP_HISTORY_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          memoryHistory = parsed;
+          return parsed;
+        }
       }
     } catch {
       // ignore parse errors
     }
     const seed = buildSeedHistory();
-    localStorage.setItem(BAY_OP_HISTORY_KEY, JSON.stringify(seed));
+    persistHistory(seed);
     return seed;
   },
 
@@ -253,10 +440,15 @@ export const bayOperatorHistoryService = {
   saveRecord(entry) {
     const existing = this.getAll();
     const weights = Array.isArray(entry.weights) ? entry.weights : [];
-    const totalGrossKg = weights.reduce((s, w) => s + (Number(w.grossWeightKg) || 0), 0);
-    const totalTareKg = weights.reduce((s, w) => s + (Number(w.totalTareKg) || 0), 0);
-    const totalNetKg = weights.reduce((s, w) => s + (Number(w.netWeightKg) || 0), 0);
-    const hasAnomaly = weights.some((w) => w.anomalyDetected) || Boolean(entry.hasAnomaly);
+    // Anomaly weighments are kept for the record but never counted in the totals.
+    const validWeights = weights.filter((w) => !w.anomalyDetected);
+    const totalGrossKg = validWeights.reduce((s, w) => s + (Number(w.grossWeightKg) || 0), 0);
+    const totalTareKg = validWeights.reduce((s, w) => s + (Number(w.totalTareKg) || 0), 0);
+    const totalNetKg = validWeights.reduce((s, w) => s + (Number(w.netWeightKg) || 0), 0);
+    const hasAnomaly =
+      weights.some((w) => w.anomalyDetected) ||
+      Boolean(entry.hasAnomaly) ||
+      (Array.isArray(entry.anomalyWeighments) && entry.anomalyWeighments.length > 0);
     const nowTime = new Date().toTimeString().slice(0, 5);
     const today = new Date().toISOString().slice(0, 10);
 
@@ -290,13 +482,14 @@ export const bayOperatorHistoryService = {
       driverPhotoDataUrl: entry.driverPhotoDataUrl || '',
       invoices: Array.isArray(entry.invoices) ? entry.invoices.slice(0, 1) : [],
       weights,
+      anomalyWeighments: Array.isArray(entry.anomalyWeighments) ? entry.anomalyWeighments : [],
       totalGrossKg,
       totalTareKg,
       totalNetKg,
     };
 
     const updated = [next, ...existing];
-    localStorage.setItem(BAY_OP_HISTORY_KEY, JSON.stringify(updated));
+    persistHistory(updated);
     return next;
   },
 };

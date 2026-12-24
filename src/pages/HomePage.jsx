@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { BrandMark } from '../components/common/BrandMark';
 import { Icon } from '../components/common/Icon';
 import { ThemeToggleButton } from '../components/common/ThemeToggleButton';
+import { ADMIN_LOGIN_LOCKED } from '../utils/featureFlags';
 
 const ROLE_CARDS = [
   {
@@ -37,7 +38,7 @@ const ROLE_CARDS = [
   },
   {
     number: '07',
-    title: 'Main Exit Gate Operator Login',
+    title: 'Gate Exit Operator Login',
     to: '/main-exit-gate/login',
   },
   {
@@ -59,6 +60,7 @@ const ROLE_CARDS = [
     number: '11',
     title: 'Admin Login',
     to: '/admin/login',
+    locked: ADMIN_LOGIN_LOCKED,
   },
 ];
 
@@ -72,9 +74,26 @@ export function HomePage() {
       </header>
 
       {/* Centered Two-Column Role Cards */}
-      <main className="flex-1 flex items-center justify-center p-4 lg:p-6">
+      <main className="flex-1 min-w-0 flex items-center justify-center p-4 lg:p-6">
         <div className="w-full max-w-[1040px] grid grid-cols-1 md:grid-cols-2 gap-3 animate-surface-enter">
-          {ROLE_CARDS.map((card) => (
+          {ROLE_CARDS.map((card) =>
+            card.locked ? (
+              <div
+                key={card.number}
+                aria-disabled="true"
+                className="w-full uws-card rounded-none p-5 sm:p-6 flex items-center justify-between gap-4 text-left cursor-not-allowed select-none"
+              >
+                <div className="flex items-center gap-4 min-w-0">
+                  <span className="font-display text-[32px] sm:text-[36px] leading-none font-bold tracking-tight text-primary-container shrink-0">
+                    {card.number}
+                  </span>
+                  <span className="font-display text-headline-md sm:text-headline-lg text-ink-primary truncate">
+                    {card.title}
+                  </span>
+                </div>
+                <Icon name="lock" size={22} className="text-primary-container shrink-0" />
+              </div>
+            ) : (
             <Link
               key={card.number}
               to={card.to}
@@ -94,7 +113,8 @@ export function HomePage() {
                 className="text-primary-container shrink-0 transition-transform duration-state ease-state group-hover:translate-x-0.5"
               />
             </Link>
-          ))}
+            )
+          )}
         </div>
       </main>
     </div>

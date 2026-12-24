@@ -10,6 +10,15 @@ import { StatusBadge } from '../../components/common/StatusBadge';
 import { mainExitGateHistoryService } from '../../services/mainExitGateHistoryService';
 import { SummaryKpiStrip } from '../../components/common/SummaryKpiStrip';
 import { FilterBar, FilterSearchInput } from '../../components/common/FilterBar';
+import { sortRows } from '../../utils/sortRows';
+
+const SORT_OPTIONS = [
+  { value: 'newest', label: 'Newest First', get: (r) => r.exitAt, dir: 'desc' },
+  { value: 'oldest', label: 'Oldest First', get: (r) => r.exitAt, dir: 'asc' },
+  { value: 'vehicle_asc', label: 'Vehicle No. (A–Z)', get: (r) => r.plateNumber, dir: 'asc' },
+  { value: 'vehicle_desc', label: 'Vehicle No. (Z–A)', get: (r) => r.plateNumber, dir: 'desc' },
+  { value: 'status', label: 'Exit Status', get: (r) => r.exitStatus, dir: 'asc' },
+];
 
 const EXIT_STATUS_OPTIONS = [
   { value: 'EXITED', label: 'EXITED' },
@@ -55,6 +64,7 @@ export function MainExitGateHistoryPage({ session }) {
   const [endDate, setEndDate] = useState('');
   const [exitStatusFilter, setExitStatusFilter] = useState('');
   const [plateEditFilter, setPlateEditFilter] = useState('');
+  const [sortBy, setSortBy] = useState(SORT_OPTIONS[0].value);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
@@ -88,19 +98,20 @@ export function MainExitGateHistoryPage({ session }) {
     });
   }, [allEntries, searchQuery, fromDate, endDate, exitStatusFilter, plateEditFilter]);
 
+  const sortedRows = useMemo(() => sortRows(filteredEntries, sortBy, SORT_OPTIONS), [filteredEntries, sortBy]);
   const paginatedEntries = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
-    return filteredEntries.slice(start, start + pageSize);
-  }, [filteredEntries, currentPage, pageSize]);
+    return sortedRows.slice(start, start + pageSize);
+  }, [sortedRows, currentPage, pageSize]);
 
   return (
     <div className="min-h-screen bg-surface text-ink-primary flex flex-col">
       <Navbar session={session} />
 
-      <main className="flex-1 p-3 sm:p-4 lg:p-6">
+      <main className="flex-1 min-w-0 p-3 sm:p-4 lg:p-6">
         <div className="max-w-content w-full mx-auto space-y-3">
-          {/* Header Row */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* Header Card */}
+          <div className="uws-card rounded-none p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <button
                 type="button"
@@ -111,7 +122,7 @@ export function MainExitGateHistoryPage({ session }) {
                 Back
               </button>
               <div>
-                <h1 className="font-display text-headline-md text-ink-primary">
+                <h1 className="font-display text-headline-lg text-ink-primary">
                   Exit Records
                 </h1>
                 <div className="font-mono text-mono-sm text-primary dark:text-primary-tint font-bold">
@@ -142,7 +153,14 @@ export function MainExitGateHistoryPage({ session }) {
           />
 
           {/* Filters Bar */}
-          <FilterBar columnsClass="sm:grid-cols-2 lg:grid-cols-5">
+          <FilterBar
+    sortOptions={SORT_OPTIONS}
+    sortValue={sortBy}
+    onSortChange={(v) => {
+      setSortBy(v);
+      setCurrentPage(1);
+    }}
+  >
             <FilterSearchInput
               value={searchQuery}
               onChange={(v) => {
@@ -216,14 +234,11 @@ export function MainExitGateHistoryPage({ session }) {
                     paginatedEntries.map((entry) => (
                       <tr key={entry.id} className="hover:bg-surface-low transition-colors">
                         <td className="px-4 py-2.5 truncate">
-                          <button
-                            type="button"
-                            onClick={() => navigate(`/main-exit-gate/history/${entry.id}`)}
-                            className="font-mono font-bold text-primary dark:text-primary-tint truncate hover:underline text-left block max-w-full cursor-pointer"
+                          <span className="font-mono font-bold text-primary dark:text-primary-tint truncate block max-w-full"
                             title={entry.txnNumber && entry.txnNumber !== '—' ? entry.txnNumber : entry.id}
                           >
                             {entry.txnNumber && entry.txnNumber !== '—' ? entry.txnNumber : entry.id}
-                          </button>
+                          </span>
                           <div className="font-mono text-mono-sm text-ink-secondary truncate">
                             {formatDateTime(entry.exitAt, entry.exitTime)}
                           </div>
@@ -252,7 +267,7 @@ export function MainExitGateHistoryPage({ session }) {
                         <td className="px-4 py-2.5">
                           <StatusBadge
                             variant={getVehicleStatusVariant(entry.vehicleStatus)}
-                            className="w-[145px] h-7 justify-center"
+                            className="w-[145px]"
                           >
                             {entry.vehicleStatus || 'UNKNOWN'}
                           </StatusBadge>
@@ -270,7 +285,7 @@ export function MainExitGateHistoryPage({ session }) {
                           <button
                             type="button"
                             onClick={() => navigate(`/main-exit-gate/history/${entry.id}`)}
-                            className="h-8 w-8 border border-border-subtle bg-surface-bright hover:bg-secondary-container inline-flex items-center justify-center text-primary dark:text-primary-tint"
+                            className="h-8 w-8 hover:text-primary-container transition-colors inline-flex items-center justify-center text-primary dark:text-primary-tint"
                             title="View Exit Details"
                             aria-label="View Exit Details"
                           >
@@ -318,7 +333,7 @@ export function MainExitGateHistoryPage({ session }) {
                   <div className="flex items-center gap-2 flex-wrap">
                     <StatusBadge
                       variant={getVehicleStatusVariant(entry.vehicleStatus)}
-                      className="h-7 justify-center"
+                      className=""
                     >
                       {entry.vehicleStatus || 'UNKNOWN'}
                     </StatusBadge>

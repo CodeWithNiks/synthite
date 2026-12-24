@@ -2,6 +2,7 @@ import React from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AdminDashboardPage } from '../pages/admin/AdminDashboardPage';
 import { AdminLoginPage } from '../pages/admin/AdminLoginPage';
+import { ADMIN_LOGIN_LOCKED } from '../utils/featureFlags';
 import { AdminMasterDataPage } from '../pages/admin/AdminMasterDataPage';
 import { AdminPlantConfigPage } from '../pages/admin/AdminPlantConfigPage';
 import { AdminRolesUsersPage } from '../pages/admin/AdminRolesUsersPage';
@@ -277,22 +278,6 @@ export function AppRouter() {
           </ProtectedRoute>
         }
       />
-      <Route
-        path="/microweighment-operator/history"
-        element={
-          <ProtectedRoute loginPath="/microweighment-operator/login">
-            <BayOperatorHistoryPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/microweighment-operator/history/:id"
-        element={
-          <ProtectedRoute loginPath="/microweighment-operator/login">
-            <BayOperatorDetailPage />
-          </ProtectedRoute>
-        }
-      />
       <Route path="/bay-operator/login" element={<BayOpsLoginPage />} />
       <Route
         path="/bay-operator/terminal"
@@ -311,6 +296,22 @@ export function AppRouter() {
         }
       />
       <Route
+        path="/bay-operator/weighments"
+        element={
+          <ProtectedRoute loginPath="/bay-operator/login">
+            <BayOperatorHistoryPage mode="bay-ops" />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/bay-operator/weighments/:id"
+        element={
+          <ProtectedRoute loginPath="/bay-operator/login">
+            <BayOperatorDetailPage mode="bay-ops" />
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path="/bay-operator/records/:id"
         element={
           <ProtectedRoute loginPath="/bay-operator/login">
@@ -318,7 +319,10 @@ export function AppRouter() {
           </ProtectedRoute>
         }
       />
-      <Route path="/admin/login" element={<AdminLoginPage />} />
+      <Route
+        path="/admin/login"
+        element={ADMIN_LOGIN_LOCKED ? <Navigate to="/" replace /> : <AdminLoginPage />}
+      />
       <Route
         path="/admin/dashboard"
         element={

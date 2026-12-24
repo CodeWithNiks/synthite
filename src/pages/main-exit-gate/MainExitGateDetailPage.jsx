@@ -104,7 +104,7 @@ export function MainExitGateDetailPage({ session }) {
     <div className="min-h-screen bg-surface text-ink-primary flex flex-col">
       <Navbar session={session} />
 
-      <main className="flex-1 p-3 sm:p-4 lg:p-6">
+      <main className="flex-1 min-w-0 p-3 sm:p-4 lg:p-6">
         <div className="max-w-content mx-auto space-y-4">
           {/* Top Bar */}
           <div className="uws-card rounded-none p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
@@ -580,7 +580,7 @@ export function MainExitGateDetailPage({ session }) {
                           {matchedEntry.gateStatus === 'REJECTED'
                             ? matchedEntry.rejectReason ||
                               matchedEntry.overrideReason ||
-                              'Vehicle rejected at main gate.'
+                              'Vehicle rejected at gate entry.'
                             : matchedEntry.overridden && matchedEntry.overrideReason
                               ? matchedEntry.overrideReason
                               : '—'}
@@ -795,7 +795,7 @@ export function MainExitGateDetailPage({ session }) {
                 {matchedVehicle?.allotment && (
                   <section className="uws-card rounded-none overflow-hidden">
                     <header className="bg-primary text-primary-foreground px-4 py-3 flex items-center gap-2">
-                      <Icon name="local_parking" size={19} />
+                      <Icon name="warehouse" size={19} />
                       <h2 className="font-display text-title-md font-bold">Bay Allotment</h2>
                     </header>
                     <div className="p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-body-sm">

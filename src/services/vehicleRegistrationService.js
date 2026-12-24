@@ -56,7 +56,7 @@ export function createMockDriverPhoto(initials, bg = '#1D4ED8') {
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
-function createMockBill(title, sub) {
+export function createMockBill(title, sub) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="280" height="140" viewBox="0 0 280 140">
     <rect width="280" height="140" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
     <rect x="0" y="0" width="280" height="28" fill="#0F3D7A"/>
@@ -720,14 +720,16 @@ export function createPlateCanvasDataUrl(plateText) {
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
-function createBillCanvasDataUrl(poNumber) {
+function createBillCanvasDataUrl(poNumber, invoiceNumber = '') {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="280" height="140" viewBox="0 0 280 140">
     <rect width="280" height="140" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
     <rect x="0" y="0" width="280" height="28" fill="#0F3D7A"/>
     <text x="12" y="18" fill="#FFFFFF" font-family="sans-serif" font-size="11" font-weight="bold">TAX INVOICE · OCR CAPTURE</text>
-    <rect x="10" y="40" width="200" height="30" fill="#FEF9C3" stroke="#CA8A04" stroke-width="1.5"/>
-    <text x="18" y="60" fill="#0F172A" font-family="monospace" font-size="13" font-weight="bold">INV NO: ${poNumber}</text>
-    <text x="12" y="116" fill="#0F766E" font-family="monospace" font-size="10">AI OCR · INVOICE NUMBER EXTRACTED</text>
+    <rect x="10" y="38" width="220" height="26" fill="#FEF9C3" stroke="#CA8A04" stroke-width="1.5"/>
+    <text x="18" y="56" fill="#0F172A" font-family="monospace" font-size="12" font-weight="bold">PO NO: ${poNumber}</text>
+    <rect x="10" y="70" width="220" height="26" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.5"/>
+    <text x="18" y="88" fill="#0F172A" font-family="monospace" font-size="12" font-weight="bold">INV NO: ${invoiceNumber}</text>
+    <text x="12" y="122" fill="#0F766E" font-family="monospace" font-size="10">AI OCR · PO &amp; INVOICE NUMBER EXTRACTED</text>
   </svg>`;
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
@@ -769,6 +771,22 @@ export const vehicleRegistrationService = {
   getById(id) {
     const all = this.getAll();
     return all.find((item) => item.id === id) || null;
+  },
+
+  /** Finds a registration by its visit / transaction number (e.g. SYN-2026-1001). */
+  getByTxnNumber(txnNumber) {
+    if (!txnNumber) return null;
+    return this.getAll().find((item) => item.txnNumber === txnNumber) || null;
+  },
+
+  /** Merges a patch into one registration (by id) and persists it. */
+  updateRecord(recordId, patch) {
+    this.getAll();
+    const list = (inMemoryRegistrations || []).map((item) =>
+      item.id === recordId ? { ...item, ...patch } : item
+    );
+    safePersistRegistrations(list);
+    return list.find((item) => item.id === recordId) || null;
   },
 
   checkReentryEligibility(plateNumber) {
@@ -862,14 +880,16 @@ export const vehicleRegistrationService = {
   },
 
   async runDemoInvoiceOcr(entryReason = 'unloading') {
-    // Demo OCR: only the PO number is extracted; all other invoice fields are manual.
+    // Demo OCR: the PO number and the invoice number are extracted; other invoice fields are manual.
     await new Promise((resolve) => setTimeout(resolve, 450));
     const prefix = entryReason === 'unloading' ? '4' : '7';
     const poNumber = `PO-2026-${prefix}${String(Math.floor(Math.random() * 10000)).padStart(4, '0')}`;
+    const invoiceNumber = `INV-2026-${prefix}${String(Math.floor(Math.random() * 10000)).padStart(4, '0')}`;
 
     return {
       poNumber,
-      billImageDataUrl: createBillCanvasDataUrl(poNumber),
+      invoiceNumber,
+      billImageDataUrl: createBillCanvasDataUrl(poNumber, invoiceNumber),
     };
   },
 

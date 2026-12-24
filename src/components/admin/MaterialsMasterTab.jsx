@@ -7,6 +7,17 @@ import { SummaryKpiStrip } from '../common/SummaryKpiStrip';
 import { useToast } from '../common/Toast';
 import { FilterBar, FilterSearchInput } from '../common/FilterBar';
 import { DataTable, ActiveStatusCell } from '../common/DataTable';
+import { sortRows } from '../../utils/sortRows';
+
+const SORT_OPTIONS = [
+  { value: 'default', label: 'ID (Ascending)' },
+  { value: 'id_desc', label: 'ID (Descending)', get: (r) => r.id, dir: 'desc' },
+  { value: 'name_asc', label: 'Name (A–Z)', get: (r) => r.name, dir: 'asc' },
+  { value: 'name_desc', label: 'Name (Z–A)', get: (r) => r.name, dir: 'desc' },
+  { value: 'code_asc', label: 'Code (A–Z)', get: (r) => r.code, dir: 'asc' },
+  { value: 'category', label: 'Category', get: (r) => r.category, dir: 'asc' },
+  { value: 'active', label: 'Active First', get: (r) => Boolean(r.active), dir: 'asc' },
+];
 
 const STATUS_OPTIONS = [
   { value: 'active', label: 'Active' },
@@ -39,6 +50,7 @@ export function MaterialsMasterTab() {
   const [items, setItems] = useState(() => adminMasterDataService.getMaterials());
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [sortBy, setSortBy] = useState(SORT_OPTIONS[0].value);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [pendingToggle, setPendingToggle] = useState(null);
@@ -65,10 +77,11 @@ export function MaterialsMasterTab() {
     });
   }, [items, search, statusFilter]);
 
+  const sortedRows = useMemo(() => sortRows(filtered, sortBy, SORT_OPTIONS), [filtered, sortBy]);
   const paginated = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
-    return filtered.slice(start, start + pageSize);
-  }, [filtered, currentPage, pageSize]);
+    return sortedRows.slice(start, start + pageSize);
+  }, [sortedRows, currentPage, pageSize]);
 
   const handleConfirmToggle = () => {
     if (!pendingToggle) return;
@@ -94,7 +107,14 @@ export function MaterialsMasterTab() {
       />
 
       {/* Filters Bar */}
-      <FilterBar columnsClass="sm:grid-cols-2">
+      <FilterBar
+    sortOptions={SORT_OPTIONS}
+    sortValue={sortBy}
+    onSortChange={(v) => {
+      setSortBy(v);
+      setCurrentPage(1);
+    }}
+  >
         <FilterSearchInput
           value={search}
           onChange={(v) => {
