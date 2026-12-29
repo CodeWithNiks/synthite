@@ -150,7 +150,7 @@ export function TableEmptyState({ message = 'No records found.' }) {
       <img
         src={noDataImg}
         alt="No data"
-        className="w-36 h-auto select-none pointer-events-none"
+        className="w-72 h-auto select-none pointer-events-none"
         draggable="false"
       />
       <span>{message}</span>
