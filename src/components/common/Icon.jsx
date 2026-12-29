@@ -1,6 +1,14 @@
 import React from 'react';
 
+const ICON_ALIASES = {
+  expand_more: 'keyboard_arrow_down',
+  expand_less: 'keyboard_arrow_up',
+  business: 'domain',
+  shortcut: 'redo',
+};
+
 export function Icon({ name, className = '', size = 20, filled = false }) {
+  const resolvedName = ICON_ALIASES[name] || name;
   return (
     <span
       className={`material-symbols-outlined ${className}`}
@@ -10,7 +18,7 @@ export function Icon({ name, className = '', size = 20, filled = false }) {
       }}
       aria-hidden="true"
     >
-      {name}
+      {resolvedName}
     </span>
   );
 }
