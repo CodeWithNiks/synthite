@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { formatDateTime } from '../../utils/dateFormat';
 import { useNavigate } from 'react-router-dom';
 import { CustomDatePicker } from '../../components/common/CustomDatePicker';
+import { TableEmptyState } from '../../components/common/DataTable';
 import { Icon } from '../../components/common/Icon';
 import { Navbar } from '../../components/common/Navbar';
 import { Pagination } from '../../components/common/Pagination';
@@ -60,7 +61,8 @@ function getVehicleStatusVariant(status) {
   return 'neutral';
 }
 
-export function MainEntryGateHistoryPage({ session }) {
+export function MainEntryGateHistoryPage({ session, admin = false }) {
+  const detailBase = admin ? '/admin/entry-gate/records' : '/main-entry-gate/history';
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
   const [fromDate, setFromDate] = useState('');
@@ -116,6 +118,7 @@ export function MainEntryGateHistoryPage({ session }) {
           {/* Header Card */}
           <div className="uws-card rounded-none p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
+              {!admin && (
               <button
                 type="button"
                 onClick={() => navigate('/main-entry-gate/terminal')}
@@ -124,6 +127,7 @@ export function MainEntryGateHistoryPage({ session }) {
                 <Icon name="arrow_back" size={16} />
                 Back
               </button>
+              )}
               <div>
                 <h1 className="font-display text-headline-lg text-ink-primary">
                   Gate Entry Records
@@ -134,6 +138,8 @@ export function MainEntryGateHistoryPage({ session }) {
               </div>
             </div>
 
+            {!admin && (
+
             <button
               type="button"
               onClick={() => navigate('/main-entry-gate/terminal?start=1')}
@@ -142,6 +148,8 @@ export function MainEntryGateHistoryPage({ session }) {
               <Icon name="photo_camera" size={16} />
               Start New Scan
             </button>
+
+            )}
           </div>
 
           {/* Summary KPI Strip */}
@@ -278,7 +286,7 @@ export function MainEntryGateHistoryPage({ session }) {
                   {paginatedEntries.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="py-10 text-center text-ink-secondary">
-                        No gate entry records found.
+                        <TableEmptyState message="No gate entry records found." />
                       </td>
                     </tr>
                   ) : (
@@ -342,7 +350,7 @@ export function MainEntryGateHistoryPage({ session }) {
                           <td className="px-4 py-2.5 text-right">
                             <button
                               type="button"
-                              onClick={() => navigate(`/main-entry-gate/history/${entry.id}`)}
+                              onClick={() => navigate(`${detailBase}/${entry.id}`)}
                               className="h-8 w-8 hover:text-primary-container transition-colors inline-flex items-center justify-center text-primary dark:text-primary-tint"
                               title="View Entry Details"
                               aria-label="View Entry Details"
@@ -420,7 +428,7 @@ export function MainEntryGateHistoryPage({ session }) {
                       </span>
                       <button
                         type="button"
-                        onClick={() => navigate(`/main-entry-gate/history/${entry.id}`)}
+                        onClick={() => navigate(`${detailBase}/${entry.id}`)}
                         className="h-9 px-2.5 border border-border-subtle bg-surface-bright hover:bg-secondary-container inline-flex items-center gap-1 text-primary dark:text-primary-tint font-semibold"
                       >
                         <Icon name="open_in_new" size={14} />

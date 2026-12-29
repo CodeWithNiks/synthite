@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { formatDateTime } from '../../utils/dateFormat';
 import { useNavigate } from 'react-router-dom';
 import { CustomDatePicker } from '../../components/common/CustomDatePicker';
+import { TableEmptyState } from '../../components/common/DataTable';
 import { Icon } from '../../components/common/Icon';
 import { Navbar } from '../../components/common/Navbar';
 import { Pagination } from '../../components/common/Pagination';
@@ -57,7 +58,8 @@ function getExitStatusPillClass(status) {
   return 'bg-[#16A34A] text-white';
 }
 
-export function MainExitGateHistoryPage({ session }) {
+export function MainExitGateHistoryPage({ session, admin = false }) {
+  const detailBase = admin ? '/admin/exit-gate/records' : '/main-exit-gate/history';
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
   const [fromDate, setFromDate] = useState('');
@@ -113,6 +115,7 @@ export function MainExitGateHistoryPage({ session }) {
           {/* Header Card */}
           <div className="uws-card rounded-none p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
+              {!admin && (
               <button
                 type="button"
                 onClick={() => navigate('/main-exit-gate/terminal')}
@@ -121,6 +124,7 @@ export function MainExitGateHistoryPage({ session }) {
                 <Icon name="arrow_back" size={16} />
                 Back
               </button>
+              )}
               <div>
                 <h1 className="font-display text-headline-lg text-ink-primary">
                   Exit Records
@@ -131,6 +135,8 @@ export function MainExitGateHistoryPage({ session }) {
               </div>
             </div>
 
+            {!admin && (
+
             <button
               type="button"
               onClick={() => navigate('/main-exit-gate/terminal?start=1')}
@@ -139,6 +145,8 @@ export function MainExitGateHistoryPage({ session }) {
               <Icon name="photo_camera" size={16} />
               Start New Scan
             </button>
+
+            )}
           </div>
 
           {/* Summary KPI Strip */}
@@ -227,7 +235,7 @@ export function MainExitGateHistoryPage({ session }) {
                   {paginatedEntries.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="py-10 text-center text-ink-secondary">
-                        No exit gate records found.
+                        <TableEmptyState message="No exit gate records found." />
                       </td>
                     </tr>
                   ) : (
@@ -284,7 +292,7 @@ export function MainExitGateHistoryPage({ session }) {
                         <td className="px-4 py-2.5 text-right">
                           <button
                             type="button"
-                            onClick={() => navigate(`/main-exit-gate/history/${entry.id}`)}
+                            onClick={() => navigate(`${detailBase}/${entry.id}`)}
                             className="h-8 w-8 hover:text-primary-container transition-colors inline-flex items-center justify-center text-primary dark:text-primary-tint"
                             title="View Exit Details"
                             aria-label="View Exit Details"
@@ -354,7 +362,7 @@ export function MainExitGateHistoryPage({ session }) {
                     </span>
                     <button
                       type="button"
-                      onClick={() => navigate(`/main-exit-gate/history/${entry.id}`)}
+                      onClick={() => navigate(`${detailBase}/${entry.id}`)}
                       className="h-9 px-2.5 border border-border-subtle bg-surface-bright hover:bg-secondary-container inline-flex items-center gap-1 text-primary dark:text-primary-tint font-semibold"
                     >
                       <Icon name="open_in_new" size={14} />

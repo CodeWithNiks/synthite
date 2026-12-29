@@ -28,6 +28,12 @@ export function getBayDisplay(bayId) {
   return { code: bayId, name: bayId, zone: '', label: bayId };
 }
 
+/** Bay master entry for any id format ('Bay 01', 'BAY-01', 'BAY-001'). */
+export function getBayDisplayAny(bayId) {
+  const n = getBayNumber(bayId);
+  return n === null ? getBayDisplay(bayId) : getBayDisplay(`BAY-${String(n).padStart(2, '0')}`);
+}
+
 /** Bay number from any id format ('Bay 01', 'BAY-01', 'BAY-001' → 1); null if none. */
 export function getBayNumber(bayId) {
   const m = String(bayId || '').match(/(\d+)/);

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { TableEmptyState } from '../../components/common/DataTable';
 import { Icon } from '../../components/common/Icon';
 import { Navbar } from '../../components/common/Navbar';
 import { Pagination } from '../../components/common/Pagination';
@@ -274,7 +275,7 @@ export function AdminBayMasterPage({ session }) {
                     {paginatedBays.length === 0 ? (
                       <tr>
                         <td colSpan={5} className="py-10 text-center text-ink-secondary">
-                          No bays match the selected filters.
+                          <TableEmptyState message="No bays match the selected filters." />
                         </td>
                       </tr>
                     ) : (

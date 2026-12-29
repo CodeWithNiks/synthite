@@ -1,4 +1,5 @@
 import { bayOperatorHistoryService } from './bayOperatorHistoryService';
+import { invoiceToleranceKg } from './plantConfigService';
 
 const WB_RECORDS_KEY = 'synthite_uws_weighbridge_records_v12';
 const WEIGHBRIDGE_IDS = ['KAD-01-WB01', 'KAD-01-WB02', 'KAD-01-WB03', 'KAD-01-WB04'];
@@ -191,7 +192,7 @@ function buildSeedRecords() {
       seedBridgeDiffKg !== null ? seedBridgeDiffKg - seedInvoiceDeclaredKg : null;
     const seedInvoiceMatchStatus =
       seedInvoiceVarianceKg !== null
-        ? Math.abs(seedInvoiceVarianceKg) <= Math.max(50, seedInvoiceDeclaredKg * 0.02)
+        ? Math.abs(seedInvoiceVarianceKg) <= invoiceToleranceKg(seedInvoiceDeclaredKg)
           ? 'MATCHED'
           : 'VARIANCE'
         : null;
@@ -442,7 +443,7 @@ export const weighbridgeRecordsService = {
 
     const invoiceMatchStatus =
       invoiceVarianceKg !== null
-        ? Math.abs(invoiceVarianceKg) <= Math.max(50, invoiceDeclaredKg * 0.02)
+        ? Math.abs(invoiceVarianceKg) <= invoiceToleranceKg(invoiceDeclaredKg)
           ? 'MATCHED'
           : 'VARIANCE'
         : null;

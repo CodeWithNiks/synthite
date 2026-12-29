@@ -14,10 +14,14 @@ import { SummaryKpiStrip } from '../../components/common/SummaryKpiStrip';
 import { OperatorNavDrawer } from '../../drawers/common/OperatorNavDrawer';
 import { useDrawerState } from '../../hooks/useDrawerState';
 import { bayOpsHistoryService, getBayTypeLabel } from '../../services/bayOpsHistoryService';
+import { bayOperatorHistoryService } from '../../services/bayOperatorHistoryService';
 import { createMockBill, vehicleRegistrationService } from '../../services/vehicleRegistrationService';
 import { BAY_OPS_NAV } from './bayOpsNav';
 import { sortRows } from '../../utils/sortRows';
 import { getBayDisplay, getSessionBayId } from '../../utils/bayDisplay';
+import { ADMIN_NAV } from '../admin/adminNav';
+import { isSameBay } from '../../utils/bayDisplay';
+import { BAY_FILTER_OPTIONS } from '../../utils/bayOptions';
 
 const SORT_OPTIONS = [
   { value: 'newest', label: 'Newest First', get: (r) => r.enteredAt, dir: 'desc' },
@@ -50,10 +54,13 @@ function getStatusVariant(status) {
 const matchesBayType = (r, type) =>
   type === 'all' || (type === 'special' ? Boolean(r.specialMicroWeighment) : !r.specialMicroWeighment);
 
-export function BayOpsRecordsPage({ session }) {
+export function BayOpsRecordsPage({ session, admin = false }) {
   const navigate = useNavigate();
   const [isDrawerOpen, setIsDrawerOpen] = useDrawerState();
-  const assignedBayId = getSessionBayId(session) || 'BAY-01';
+  // Bay operator: own bay only. Admin: every bay, with a Bay filter.
+  const detailBase = admin ? '/admin/bay-operator/records' : '/bay-operator/records';
+  const [bayFilter, setBayFilter] = useState('all');
+  const assignedBayId = admin ? '' : getSessionBayId(session) || 'BAY-01';
   const assignedBay = getBayDisplay(assignedBayId);
 
   const [search, setSearch] = useState('');
@@ -81,17 +88,29 @@ export function BayOpsRecordsPage({ session }) {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
-  const allRecords = useMemo(
-    () => bayOpsHistoryService.getAll(assignedBayId),
-    [assignedBayId]
-  );
+  const [anomalyOnly, setAnomalyOnly] = useState(false);
+
+  // Each bay entry is linked to its weighment by Visit ID; anomaly weighments come from there.
+  const allRecords = useMemo(() => {
+    const byTxn = new Map();
+    bayOperatorHistoryService.getAll().forEach((w) => {
+      if (w.txnNumber && w.operationType !== 'loading') byTxn.set(w.txnNumber, w);
+    });
+    return bayOpsHistoryService.getAll(assignedBayId || undefined).map((r) => {
+      const w = byTxn.get(r.txnNumber);
+      const anomalyCount = w?.anomalyWeighments?.length || 0;
+      const weighed = (w?.weights?.length || 0) > 0 || anomalyCount > 0;
+      return { ...r, hasWeighment: weighed, anomalyCount };
+    });
+  }, [assignedBayId]);
 
   const stats = useMemo(() => {
     const total = allRecords.length;
     const bayIn = allRecords.filter((r) => r.bayStatus === 'BAY IN').length;
     const bayOut = allRecords.filter((r) => r.bayStatus === 'BAY OUT').length;
     const special = allRecords.filter((r) => r.specialMicroWeighment).length;
-    return { total, bayIn, bayOut, special };
+    const anomalies = allRecords.filter((r) => r.anomalyCount > 0).length;
+    return { total, bayIn, bayOut, special, anomalies };
   }, [allRecords]);
 
   const filteredRecords = useMemo(() => {
@@ -103,6 +122,8 @@ export function BayOpsRecordsPage({ session }) {
       if (operationFilter !== 'all' && r.operationType !== operationFilter) return false;
       if (statusFilter !== 'all' && r.bayStatus !== statusFilter) return false;
       if (!matchesBayType(r, bayTypeFilter)) return false;
+      if (anomalyOnly && !r.anomalyCount) return false;
+      if (bayFilter !== 'all' && !isSameBay(r.bayId, bayFilter)) return false;
       if (!q) return true;
       return (
         `${r.id} ${r.txnNumber} ${r.vehicleNumber} ${r.poNumber} ${r.invoiceNumber} ${r.materialName} ${r.driverName} ${getBayTypeLabel(r)}`
@@ -110,7 +131,7 @@ export function BayOpsRecordsPage({ session }) {
           .includes(q)
       );
     });
-  }, [allRecords, search, fromDate, endDate, operationFilter, statusFilter, bayTypeFilter]);
+  }, [allRecords, search, fromDate, endDate, operationFilter, statusFilter, bayTypeFilter, anomalyOnly, bayFilter]);
 
   const sortedRows = useMemo(() => sortRows(filteredRecords, sortBy, SORT_OPTIONS), [filteredRecords, sortBy]);
   const paginatedRecords = useMemo(() => {
@@ -119,24 +140,36 @@ export function BayOpsRecordsPage({ session }) {
   }, [sortedRows, currentPage, pageSize]);
 
   const columns = [
+    ...(admin
+      ? [
+          {
+            key: 'bayId',
+            header: 'Bay',
+            width: '9%',
+            variant: 'mono',
+            value: (r) => getBayDisplay(r.bayId)?.code || r.bayId,
+            secondary: (r) => getBayDisplay(r.bayId)?.name || '',
+          },
+        ]
+      : []),
     {
       key: 'id',
       header: 'Bay Entry ID',
-      width: '13%',
+      width: '11%',
       variant: 'id',
       secondary: (r) => r.txnNumber,
     },
     {
       key: 'vehicleNumber',
       header: 'Vehicle',
-      width: '13%',
+      width: '11%',
       variant: 'mono',
       secondary: (r) => r.vehicleTypeLabel,
     },
     {
       key: 'bayType',
       header: 'Bay Type',
-      width: '12%',
+      width: '10%',
       render: (r) => (
         <StatusBadge variant={r.specialMicroWeighment ? 'purple' : 'neutral'}>
           {r.specialMicroWeighment ? 'Special Micro' : 'Normal Bay'}
@@ -146,21 +179,21 @@ export function BayOpsRecordsPage({ session }) {
     {
       key: 'operationType',
       header: 'Operation',
-      width: '10%',
+      width: '9%',
       value: (r) => (r.operationType === 'loading' ? 'Loading' : 'Unloading'),
       secondary: (r) => (r.entryMethod === 'QR' ? 'QR Scan' : 'Vehicle No'),
     },
     {
       key: 'invoiceNumber',
       header: 'Invoice / PO Number',
-      width: '14%',
+      width: '13%',
       variant: 'mono',
       secondary: (r) => r.poNumber || '—',
     },
     {
       key: 'materialStatus',
       header: 'Material Status',
-      width: '12%',
+      width: '10%',
       align: 'center',
       render: (r) => (
         <StatusBadge variant={r.productRejected ? 'error' : 'success'}>
@@ -169,16 +202,36 @@ export function BayOpsRecordsPage({ session }) {
       ),
     },
     {
+      key: 'anomaly',
+      header: 'Anomaly',
+      width: '10%',
+      align: 'center',
+      render: (r) => {
+        if (r.operationType === 'loading' || !r.hasWeighment) {
+          return <span className="text-ink-tertiary">—</span>;
+        }
+        return r.anomalyCount > 0 ? (
+          <span title={`${r.anomalyCount} anomaly weighment${r.anomalyCount > 1 ? 's' : ''}`}>
+            <StatusBadge variant="error">
+              {r.anomalyCount > 1 ? `Anomaly ×${r.anomalyCount}` : 'Anomaly'}
+            </StatusBadge>
+          </span>
+        ) : (
+          <StatusBadge variant="success">Clear</StatusBadge>
+        );
+      },
+    },
+    {
       key: 'bayStatus',
       header: 'Status',
-      width: '10%',
+      width: '9%',
       align: 'center',
       render: (r) => <StatusBadge variant={getStatusVariant(r.bayStatus)}>{r.bayStatus}</StatusBadge>,
     },
     {
       key: 'enteredAt',
       header: 'Time',
-      width: '9%',
+      width: '10%',
       variant: 'code',
       value: (r) => formatDate(r.enteredAt),
       secondary: (r) => (r.enteredAt ? formatTime(r.enteredAt.slice(11, 16)) : ''),
@@ -206,13 +259,13 @@ export function BayOpsRecordsPage({ session }) {
           type="button"
           onClick={(e) => {
             e.stopPropagation();
-            navigate(`/bay-operator/records/${r.id}`);
+            navigate(`${detailBase}/${r.id}`);
           }}
-          className="inline-flex items-center justify-center p-1.5 text-primary hover:text-primary-container transition-colors"
+          className="h-8 w-8 border border-border-subtle bg-surface-bright hover:bg-secondary-container inline-flex items-center justify-center text-primary dark:text-primary-tint transition-colors"
           aria-label="View Details"
           title="View Details"
         >
-          <Icon name="open_in_new" size={18} />
+          <Icon name="open_in_new" size={17} />
         </button>
         </div>
       ),
@@ -224,7 +277,7 @@ export function BayOpsRecordsPage({ session }) {
       <OperatorNavDrawer
         isOpen={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}
-        navItems={BAY_OPS_NAV}
+        navItems={admin ? ADMIN_NAV : BAY_OPS_NAV}
       />
 
       <div className="flex-1 flex flex-col min-w-0 h-screen">
@@ -243,14 +296,18 @@ export function BayOpsRecordsPage({ session }) {
                     Bay Entry Records
                   </h1>
                   <span className="font-mono text-mono-sm font-bold px-2.5 py-0.5 bg-primary text-primary-foreground">
-                    {assignedBayId}
+                    {admin ? (bayFilter === 'all' ? 'ALL BAYS' : bayFilter) : assignedBayId}
                   </span>
                 </div>
                 <div className="font-mono text-mono-sm text-ink-secondary mt-0.5">
-                  {(assignedBay?.name || assignedBayId).toUpperCase()} · {filteredRecords.length} RECORDS
+                  {admin
+                    ? (bayFilter === 'all' ? 'ALL BAYS' : (getBayDisplay(bayFilter)?.name || bayFilter).toUpperCase())
+                    : (assignedBay?.name || assignedBayId).toUpperCase()}{' '}
+                  · {filteredRecords.length} RECORDS
                 </div>
               </div>
 
+              {!admin && (
               <button
                 type="button"
                 onClick={() => navigate('/bay-operator/terminal')}
@@ -259,10 +316,11 @@ export function BayOpsRecordsPage({ session }) {
                 <Icon name="garage" size={17} />
                 Bay In Terminal
               </button>
+              )}
             </div>
 
             <SummaryKpiStrip
-              columnsClass="grid-cols-2 lg:grid-cols-4"
+              columnsClass="grid-cols-2 lg:grid-cols-5"
               cards={[
                 {
                   key: 'all',
@@ -271,10 +329,11 @@ export function BayOpsRecordsPage({ session }) {
                   icon: 'receipt_long',
                   bg: 'bg-[#1D4ED8]',
                   ring: 'ring-[#1D4ED8]',
-                  selected: statusFilter === 'all' && bayTypeFilter === 'all',
+                  selected: statusFilter === 'all' && bayTypeFilter === 'all' && !anomalyOnly,
                   onClick: () => {
                     setStatusFilter('all');
                     setBayTypeFilter('all');
+                    setAnomalyOnly(false);
                   },
                 },
                 {
@@ -307,6 +366,19 @@ export function BayOpsRecordsPage({ session }) {
                   selected: bayTypeFilter === 'special',
                   onClick: () => setBayTypeFilter((p) => (p === 'special' ? 'all' : 'special')),
                 },
+                {
+                  key: 'ANOMALY',
+                  label: 'ANOMALIES',
+                  val: stats.anomalies,
+                  icon: 'warning',
+                  bg: 'bg-[#EA580C]',
+                  ring: 'ring-[#EA580C]',
+                  selected: anomalyOnly,
+                  onClick: () => {
+                    setAnomalyOnly((p) => !p);
+                    setCurrentPage(1);
+                  },
+                },
               ]}
             />
 
@@ -324,6 +396,18 @@ export function BayOpsRecordsPage({ session }) {
                 onChange={setSearch}
                 placeholder="Search vehicle, Visit ID, PO..."
               />
+              {admin && (
+                <SearchableSelect
+                  value={bayFilter}
+                  onChange={(v) => {
+                    setBayFilter(v);
+                    setCurrentPage(1);
+                  }}
+                  options={BAY_FILTER_OPTIONS}
+                  allLabel="All Bays"
+                  placeholder="Bay"
+                />
+              )}
               <CustomDatePicker
                 value={fromDate}
                 onChange={setFromDate}
@@ -369,7 +453,7 @@ export function BayOpsRecordsPage({ session }) {
             </FilterBar>
 
             <DataTable
-              minWidth={1060}
+              minWidth={admin ? 1420 : 1280}
               columns={columns}
               rows={paginatedRecords}
               rowKey={(r) => r.id}

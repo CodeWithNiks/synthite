@@ -48,7 +48,8 @@ function getExitStatusPillClass(status) {
   return 'bg-[#16A34A] text-white';
 }
 
-export function MainExitGateDetailPage({ session }) {
+export function MainExitGateDetailPage({ session, admin = false }) {
+  const listBase = admin ? '/admin/exit-gate/records' : '/main-exit-gate/history';
   const { id } = useParams();
   const navigate = useNavigate();
   const [previewImage, setPreviewImage] = useState(null);
@@ -111,7 +112,7 @@ export function MainExitGateDetailPage({ session }) {
             <div className="flex items-center gap-3">
               <button
                 type="button"
-                onClick={() => navigate('/main-exit-gate/history')}
+                onClick={() => navigate(listBase)}
                 className="uws-btn-secondary rounded-none h-9 px-3.5 text-body-sm"
               >
                 <Icon name="arrow_back" size={17} />
@@ -130,6 +131,8 @@ export function MainExitGateDetailPage({ session }) {
               )}
             </div>
 
+            {!admin && (
+
             <button
               type="button"
               onClick={() => navigate('/main-exit-gate/terminal?start=1')}
@@ -138,6 +141,8 @@ export function MainExitGateDetailPage({ session }) {
               <Icon name="photo_camera" size={16} />
               Start New Scan
             </button>
+
+            )}
           </div>
 
           {!record ? (
@@ -300,7 +305,7 @@ export function MainExitGateDetailPage({ session }) {
                       </div>
                       {matchedVehicle?.firstWeightTime && (
                         <div className="flex items-center justify-between gap-3">
-                          <dt className="text-ink-secondary">First Weight Time</dt>
+                          <dt className="text-ink-secondary">Initial Weight Time</dt>
                           <dd className="font-mono text-ink-primary">
                             {matchedVehicle.firstWeightTime}
                           </dd>

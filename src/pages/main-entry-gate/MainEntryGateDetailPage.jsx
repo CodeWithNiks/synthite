@@ -13,6 +13,7 @@ import {
   createPlateCanvasDataUrl,
   vehicleRegistrationService,
 } from '../../services/vehicleRegistrationService';
+import { toHref } from '../../utils/appPath';
 
 const STATUS_PILL_STYLES = {
   SCANNED: 'bg-[#1D4ED8] text-white border-[#1D4ED8]',
@@ -42,7 +43,8 @@ const ENTRY_REASON_LABELS = {
   unloading: 'Unloading',
 };
 
-export function MainEntryGateDetailPage({ session }) {
+export function MainEntryGateDetailPage({ session, admin = false }) {
+  const listBase = admin ? '/admin/entry-gate/records' : '/main-entry-gate/history';
   const { id } = useParams();
   const navigate = useNavigate();
   const [previewImage, setPreviewImage] = useState(null);
@@ -118,7 +120,7 @@ export function MainEntryGateDetailPage({ session }) {
             <div className="flex items-center gap-3">
               <button
                 type="button"
-                onClick={() => navigate('/main-entry-gate/history')}
+                onClick={() => navigate(listBase)}
                 className="uws-btn-secondary rounded-none h-9 px-3.5 text-body-sm"
               >
                 <Icon name="arrow_back" size={17} />
@@ -136,6 +138,8 @@ export function MainEntryGateDetailPage({ session }) {
               )}
             </div>
 
+            {!admin && (
+
             <button
               type="button"
               onClick={() => navigate('/main-entry-gate/terminal?start=1')}
@@ -144,6 +148,8 @@ export function MainEntryGateDetailPage({ session }) {
               <Icon name="photo_camera" size={16} />
               Start New Scan
             </button>
+
+            )}
           </div>
 
           {!record ? (
@@ -347,7 +353,7 @@ export function MainEntryGateDetailPage({ session }) {
                       </div>
                       {matchedVehicle?.firstWeightTime && (
                         <div className="flex items-center justify-between gap-3">
-                          <dt className="text-ink-secondary">First Weight Time</dt>
+                          <dt className="text-ink-secondary">Initial Weight Time</dt>
                           <dd className="font-mono text-ink-primary">
                             {matchedVehicle.firstWeightTime}
                           </dd>
@@ -973,7 +979,7 @@ export function MainEntryGateDetailPage({ session }) {
                                       </td>
                                       <td className="px-3 py-2.5 text-right">
                                         <a
-                                          href={`/main-entry-gate/history/${item.id}`}
+                                          href={toHref(`${listBase}/${item.id}`)}
                                           target="_blank"
                                           rel="noopener noreferrer"
                                           className="h-8 w-8 hover:text-primary-container transition-colors inline-flex items-center justify-center text-primary"

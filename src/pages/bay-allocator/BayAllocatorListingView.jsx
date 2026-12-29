@@ -4,6 +4,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { CustomDatePicker } from '../../components/common/CustomDatePicker';
 import { ExportModal, exportRecords } from '../../components/common/ExportModal';
 import { RejectAllocationModal } from '../../components/bay-allocator/RejectAllocationModal';
+import { TableEmptyState } from '../../components/common/DataTable';
 import { Icon } from '../../components/common/Icon';
 import { Navbar } from '../../components/common/Navbar';
 import { Pagination } from '../../components/common/Pagination';
@@ -25,6 +26,7 @@ import {
 } from './bayAllocatorHelpers';
 import { sortRows } from '../../utils/sortRows';
 import { formatQuantityKg } from '../../utils/quantity';
+import { ADMIN_NAV } from '../admin/adminNav';
 
 const SORT_OPTIONS = [
   { value: 'default', label: 'Default Order' },
@@ -46,7 +48,9 @@ export function BayAllocatorListingView({
   title,
   awaitingOnly = false,
   overdueOnly = false,
+  admin = false,
 }) {
+  const detailBase = admin ? '/admin/bay-allocator/vehicle-listing' : '/bay-allocator/vehicle-listing';
   const hideStatusColumn = awaitingOnly || overdueOnly;
   const navigate = useNavigate();
   const location = useLocation();
@@ -295,7 +299,7 @@ export function BayAllocatorListingView({
       <OperatorNavDrawer
         isOpen={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}
-        navItems={BAY_ALLOCATOR_NAV}
+        navItems={admin ? ADMIN_NAV : BAY_ALLOCATOR_NAV}
       />
 
       <div className="flex-1 flex flex-col min-w-0 h-screen">
@@ -518,16 +522,17 @@ export function BayAllocatorListingView({
                         colSpan={7}
                         className="px-4 py-10 text-center text-ink-secondary"
                       >
-                        No vehicles match the selected filters.
+                        <TableEmptyState message="No vehicles match the selected filters." />
                       </td>
                     </tr>
                   ) : (
                     paginatedRecords.map((rec) => {
-                      const canAllotOrUpdate =
+                      // Admin views the listing read-only (no allot / calendar / reject actions).
+                      const canAllotOrUpdate = !admin && (
                         rec.allocatorStatus === 'AWAITING ALLOTMENT' ||
                         rec.allocatorStatus === 'SLOT OVERDUE' ||
                         rec.allocatorStatus === 'ALLOTTED' ||
-                        rec.allocatorStatus === 'REALLOTTED';
+                        rec.allocatorStatus === 'REALLOTTED');
                       const actionLabel =
                         rec.allocatorStatus === 'SLOT OVERDUE'
                           ? 'Re-allot Time & Bay'
@@ -699,7 +704,7 @@ export function BayAllocatorListingView({
                                 type="button"
                                 onClick={() =>
                                   navigate(
-                                    `/bay-allocator/vehicle-listing/${rec.id}?entry=${rec.invoiceIndex}`,
+                                    `${detailBase}/${rec.id}?entry=${rec.invoiceIndex}`,
                                     {
                                       state: {
                                         invoiceIndex: rec.invoiceIndex,
@@ -711,9 +716,9 @@ export function BayAllocatorListingView({
                                 }
                                 title="View Details"
                                 aria-label="View Details"
-                                className="inline-flex items-center justify-center p-1.5 text-primary hover:text-primary-container transition-colors duration-state ease-state"
+                                className="h-8 w-8 border border-border-subtle bg-surface-bright hover:bg-secondary-container inline-flex items-center justify-center text-primary dark:text-primary-tint transition-colors duration-state ease-state"
                               >
-                                <Icon name="open_in_new" size={18} />
+                                <Icon name="open_in_new" size={17} />
                               </button>
                             </div>
                           </td>

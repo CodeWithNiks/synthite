@@ -189,18 +189,40 @@ const SEED_USERS = [
   },
 ];
 
+const SEED_LAST_LOGINS = {
+  'USR-001': '2026-12-29T09:15:00',
+  'USR-002': '2026-12-29T08:42:00',
+  'USR-003': '2026-12-29T07:50:00',
+  'USR-004': '2026-12-29T10:05:00',
+  'USR-005': '2026-12-29T08:18:00',
+  'USR-006': '2026-12-28T19:40:00',
+  'USR-007': '2026-12-29T09:33:00',
+  'USR-008': '2026-12-29T09:55:00',
+  'USR-009': '2026-12-28T17:20:00',
+  'USR-010': '2026-12-29T11:10:00',
+  'USR-011': '2026-12-29T10:28:00',
+};
+
+function withLastLogin(users) {
+  return users.map((u) => ({
+    ...u,
+    lastLoginAt: u.lastLoginAt !== undefined ? u.lastLoginAt : SEED_LAST_LOGINS[u.id] || null,
+  }));
+}
+
 function loadUsers() {
   try {
     const raw = localStorage.getItem(ADMIN_USERS_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed;
+      if (Array.isArray(parsed)) return withLastLogin(parsed);
     }
   } catch {
     // ignore parse errors
   }
-  localStorage.setItem(ADMIN_USERS_STORAGE_KEY, JSON.stringify(SEED_USERS));
-  return SEED_USERS;
+  const seeded = withLastLogin(SEED_USERS);
+  localStorage.setItem(ADMIN_USERS_STORAGE_KEY, JSON.stringify(seeded));
+  return seeded;
 }
 
 function saveUsers(users) {
@@ -240,6 +262,7 @@ export const adminUsersService = {
       assignedMicroWeighbridgeId: role === 'Microweighment Operator' ? assignedMicroWeighbridgeId : '',
       active: true,
       locked: false,
+      lastLoginAt: null,
     };
     return saveUsers([next, ...users]);
   },

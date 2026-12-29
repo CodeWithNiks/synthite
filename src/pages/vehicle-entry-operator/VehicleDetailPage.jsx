@@ -9,7 +9,8 @@ import { vehicleRegistrationService } from '../../services/vehicleRegistrationSe
 import { InvoiceRefBadges } from '../../components/common/PoNumberBadge';
 import { formatQuantityKg } from '../../utils/quantity';
 
-export function VehicleDetailPage({ session }) {
+export function VehicleDetailPage({ session, admin = false }) {
+  const listBase = admin ? '/admin/vehicle-entry/listing' : '/vehicle-entry-operator/vehicle-listing';
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -69,7 +70,7 @@ export function VehicleDetailPage({ session }) {
               <div className="flex items-center gap-3">
                 <button
                   type="button"
-                  onClick={() => navigate('/vehicle-entry-operator/vehicle-listing')}
+                  onClick={() => navigate(listBase)}
                   className="uws-btn-secondary rounded-none h-9 px-3 text-body-sm"
                 >
                   <Icon name="arrow_back" size={17} />
@@ -98,7 +99,7 @@ export function VehicleDetailPage({ session }) {
                   type="button"
                   onClick={() =>
                     navigate(
-                      `/vehicle-entry-operator/vehicle-listing?search=${encodeURIComponent(record.txnNumber)}`,
+                      `${listBase}?search=${encodeURIComponent(record.txnNumber)}`,
                       { state: { initialSearch: record.txnNumber } }
                     )
                   }

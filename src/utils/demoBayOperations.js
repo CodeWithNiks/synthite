@@ -97,7 +97,7 @@ function buildAll() {
     const daysAgo = i < 4 ? 0 : Math.floor(i / 6);
     const isBayIn = i < 4 && i !== 3; // a few still at the bay today
     const productRejected = !isBayIn && !isLoading && i % 11 === 5;
-    const hasAnomaly = special && !isBayIn && i % 4 === 0;
+    const hasAnomaly = !isLoading && !isBayIn && (special ? i % 4 === 0 || i % 6 === 2 : i % 5 === 1);
     const entryMethod = special && i % 6 === 2 ? 'VEHICLE_NUMBER' : special ? 'QR' : 'VEHICLE_NUMBER';
     const hour = 7 + (i % 9);
     const min = (i * 7) % 60;
@@ -194,7 +194,7 @@ function buildAll() {
 
     const anomalyWeighments = [];
     if (hasAnomaly) {
-      const runs = i % 8 === 0 ? 2 : 1;
+      const runs = 1 + (i % 3); // 1–3 anomaly weighments per vehicle
       for (let r = 0; r < runs; r += 1) {
         const count = int(2, 3);
         const reason = ANOMALY_REASONS[(i + r) % ANOMALY_REASONS.length];

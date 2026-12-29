@@ -6,7 +6,7 @@ import {
 } from './vehicleRegistrationService';
 import { getDemoWeighments } from '../utils/demoBayOperations';
 
-const BAY_OP_HISTORY_KEY = 'synthite_uws_bay_op_history_v7';
+const BAY_OP_HISTORY_KEY = 'synthite_uws_bay_op_history_v8';
 
 function makeMicroSnapshot(plate, weightKg, timestamp, anomaly = false) {
   const safeWeight = Number(weightKg || 0).toFixed(2);
@@ -397,7 +397,7 @@ let memoryHistory = null;
 // Older versions of this list are removed from localStorage to free space.
 function pruneLegacyHistoryKeys() {
   try {
-    for (let v = 1; v < 7; v += 1) localStorage.removeItem(`synthite_uws_bay_op_history_v${v}`);
+    for (let v = 1; v < 8; v += 1) localStorage.removeItem(`synthite_uws_bay_op_history_v${v}`);
   } catch {
     // ignore
   }

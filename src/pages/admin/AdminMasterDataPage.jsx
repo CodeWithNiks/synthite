@@ -39,7 +39,7 @@ export function AdminMasterDataPage({ session }) {
               <button
                 type="button"
                 onClick={() => setActiveTab('vehicle_types')}
-                className={`px-3 rounded-none font-semibold text-body-sm inline-flex items-center gap-1.5 transition-colors ${
+                className={`h-9 px-4 rounded-none font-semibold text-body-sm inline-flex items-center gap-1.5 transition-colors ${
  activeTab === 'vehicle_types'
  ? 'bg-primary text-primary-foreground border border-primary'
  : 'uws-btn-secondary'
@@ -51,7 +51,7 @@ export function AdminMasterDataPage({ session }) {
               <button
                 type="button"
                 onClick={() => setActiveTab('companies')}
-                className={`px-3 rounded-none font-semibold text-body-sm inline-flex items-center gap-1.5 transition-colors ${
+                className={`h-9 px-4 rounded-none font-semibold text-body-sm inline-flex items-center gap-1.5 transition-colors ${
  activeTab === 'companies'
  ? 'bg-primary text-primary-foreground border border-primary'
  : 'uws-btn-secondary'
@@ -63,7 +63,7 @@ export function AdminMasterDataPage({ session }) {
               <button
                 type="button"
                 onClick={() => setActiveTab('bay_master')}
-                className={`px-3 rounded-none font-semibold text-body-sm inline-flex items-center gap-1.5 transition-colors ${
+                className={`h-9 px-4 rounded-none font-semibold text-body-sm inline-flex items-center gap-1.5 transition-colors ${
  activeTab === 'bay_master'
  ? 'bg-primary text-primary-foreground border border-primary'
  : 'uws-btn-secondary'
@@ -75,7 +75,7 @@ export function AdminMasterDataPage({ session }) {
               <button
                 type="button"
                 onClick={() => setActiveTab('materials')}
-                className={`px-3 rounded-none font-semibold text-body-sm inline-flex items-center gap-1.5 transition-colors ${
+                className={`h-9 px-4 rounded-none font-semibold text-body-sm inline-flex items-center gap-1.5 transition-colors ${
  activeTab === 'materials'
  ? 'bg-primary text-primary-foreground border border-primary'
  : 'uws-btn-secondary'
@@ -87,7 +87,7 @@ export function AdminMasterDataPage({ session }) {
               <button
                 type="button"
                 onClick={() => setActiveTab('containers')}
-                className={`px-3 rounded-none font-semibold text-body-sm inline-flex items-center gap-1.5 transition-colors ${
+                className={`h-9 px-4 rounded-none font-semibold text-body-sm inline-flex items-center gap-1.5 transition-colors ${
  activeTab === 'containers'
  ? 'bg-primary text-primary-foreground border border-primary'
  : 'uws-btn-secondary'
@@ -99,7 +99,7 @@ export function AdminMasterDataPage({ session }) {
               <button
                 type="button"
                 onClick={() => setActiveTab('pallets')}
-                className={`px-3 rounded-none font-semibold text-body-sm inline-flex items-center gap-1.5 transition-colors ${
+                className={`h-9 px-4 rounded-none font-semibold text-body-sm inline-flex items-center gap-1.5 transition-colors ${
  activeTab === 'pallets'
  ? 'bg-primary text-primary-foreground border border-primary'
  : 'uws-btn-secondary'
@@ -111,7 +111,7 @@ export function AdminMasterDataPage({ session }) {
               <button
                 type="button"
                 onClick={() => setActiveTab('weighbridges')}
-                className={`px-3 rounded-none font-semibold text-body-sm inline-flex items-center gap-1.5 transition-colors ${
+                className={`h-9 px-4 rounded-none font-semibold text-body-sm inline-flex items-center gap-1.5 transition-colors ${
  activeTab === 'weighbridges'
  ? 'bg-primary text-primary-foreground border border-primary'
  : 'uws-btn-secondary'
@@ -123,7 +123,7 @@ export function AdminMasterDataPage({ session }) {
               <button
                 type="button"
                 onClick={() => setActiveTab('micro_weighbridges')}
-                className={`px-3 rounded-none font-semibold text-body-sm inline-flex items-center gap-1.5 transition-colors ${
+                className={`h-9 px-4 rounded-none font-semibold text-body-sm inline-flex items-center gap-1.5 transition-colors ${
  activeTab === 'micro_weighbridges'
  ? 'bg-primary text-primary-foreground border border-primary'
  : 'uws-btn-secondary'

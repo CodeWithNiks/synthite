@@ -21,8 +21,10 @@ import {
   getEntryTime,
 } from './bayAllocatorHelpers';
 import { formatQuantityKg } from '../../utils/quantity';
+import { ADMIN_NAV } from '../admin/adminNav';
 
-export function BayAllocatorDetailPage({ session }) {
+export function BayAllocatorDetailPage({ session, admin = false }) {
+  const listBase = admin ? '/admin/bay-allocator/vehicle-listing' : '/bay-allocator/vehicle-listing';
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -50,11 +52,11 @@ export function BayAllocatorDetailPage({ session }) {
   const allottedId = getAllottedId(record, invoiceIndex, allocatorStatus);
   const entryTime = getEntryTime(record, activeInvoice);
   const allocationHistory = getAllocationHistory(record, invoiceIndex);
-  const canAllotOrUpdate =
+  const canAllotOrUpdate = !admin && (
     allocatorStatus === 'AWAITING ALLOTMENT' ||
     allocatorStatus === 'SLOT OVERDUE' ||
     allocatorStatus === 'ALLOTTED' ||
-    allocatorStatus === 'REALLOTTED';
+    allocatorStatus === 'REALLOTTED');
   const statusPillClass =
     BAY_ALLOCATOR_STATUS_PILLS[allocatorStatus] || 'bg-surface-low text-ink-primary border-border-subtle';
 
@@ -63,7 +65,7 @@ export function BayAllocatorDetailPage({ session }) {
       <OperatorNavDrawer
         isOpen={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}
-        navItems={BAY_ALLOCATOR_NAV}
+        navItems={admin ? ADMIN_NAV : BAY_ALLOCATOR_NAV}
       />
 
       <div className="flex-1 flex flex-col min-w-0 h-screen">
@@ -157,7 +159,7 @@ export function BayAllocatorDetailPage({ session }) {
                     type="button"
                     onClick={() =>
                       navigate(
-                        `/bay-allocator/listing?search=${encodeURIComponent(record.txnNumber)}`,
+                        `${listBase}?search=${encodeURIComponent(record.txnNumber)}`,
                         { state: { initialSearch: record.txnNumber } }
                       )
                     }
@@ -426,7 +428,7 @@ export function BayAllocatorDetailPage({ session }) {
                           )}
                           {record.firstWeightTime && (
                             <div className="flex items-center justify-between gap-3">
-                              <dt className="text-ink-secondary">First Weight Time</dt>
+                              <dt className="text-ink-secondary">Initial Weight Time</dt>
                               <dd className="font-mono text-ink-primary">
                                 {record.firstWeightTime}
                               </dd>

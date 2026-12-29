@@ -19,6 +19,7 @@ import { WeighmentSections } from '../../components/bay-operator/WeighmentSectio
 import { vehicleRegistrationService } from '../../services/vehicleRegistrationService';
 import { formatQuantityKg } from '../../utils/quantity';
 import { BAY_OPS_NAV } from './bayOpsNav';
+import { ADMIN_NAV } from '../admin/adminNav';
 
 /** Label / value row — same markup as the Vehicle Details page. */
 function Row({ label, children, mono = false }) {
@@ -46,13 +47,15 @@ function ImageTile({ label, src, bgClass, onOpen }) {
   );
 }
 
-export function BayOpsDetailPage({ session }) {
+export function BayOpsDetailPage({ session, admin = false }) {
+  const listBase = admin ? '/admin/bay-operator/records' : '/bay-operator/records';
   const { id } = useParams();
   const navigate = useNavigate();
   const { showToast } = useToast();
   const [isDrawerOpen, setIsDrawerOpen] = useDrawerState();
   const [previewImage, setPreviewImage] = useState(null);
   const [version, setVersion] = useState(0);
+  const [invoicesOpen, setInvoicesOpen] = useState(true);
   const [confirmAction, setConfirmAction] = useState(null); // 'bayOut' | 'reject' | null
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -134,7 +137,7 @@ export function BayOpsDetailPage({ session }) {
       <OperatorNavDrawer
         isOpen={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}
-        navItems={BAY_OPS_NAV}
+        navItems={admin ? ADMIN_NAV : BAY_OPS_NAV}
       />
 
       <div className="flex-1 flex flex-col min-w-0 h-screen">
@@ -151,7 +154,7 @@ export function BayOpsDetailPage({ session }) {
               <div className="flex items-center gap-3">
                 <button
                   type="button"
-                  onClick={() => navigate('/bay-operator/records')}
+                  onClick={() => navigate(listBase)}
                   className="uws-btn-secondary rounded-none h-9 px-3 text-body-sm"
                 >
                   <Icon name="arrow_back" size={17} />
@@ -176,7 +179,7 @@ export function BayOpsDetailPage({ session }) {
                 )}
               </div>
 
-              {record && isBayIn && (
+              {record && isBayIn && !admin && (
                 <div className="flex flex-wrap items-center gap-2">
                   <Button variant="danger" icon="block" onClick={() => setConfirmAction('reject')}>
                     Reject Material
@@ -337,16 +340,23 @@ export function BayOpsDetailPage({ session }) {
                 {/* RIGHT CONTAINER (8 cols) — Invoice Details + Weighments */}
                 <div className="lg:col-span-8 space-y-4">
                 <section className="uws-card rounded-none overflow-hidden">
-                  <header className="bg-primary text-primary-foreground px-4 py-3 flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={() => setInvoicesOpen((v) => !v)}
+                    aria-expanded={invoicesOpen}
+                    className="w-full text-left bg-primary text-primary-foreground px-4 py-3 flex items-center justify-between gap-2"
+                  >
                     <div className="flex items-center gap-2">
                       <Icon name="receipt_long" size={19} />
                       <h2 className="font-display text-title-md font-bold">Invoice Details</h2>
                     </div>
-                    <span className="font-mono text-mono-sm font-bold text-primary-tint">
+                    <span className="flex items-center gap-2 font-mono text-mono-sm font-bold text-primary-tint">
                       {invoices.length > 1 ? `${invoices.length} INVOICE(S) · ${record.id}` : record.id}
+                      <Icon name="expand_more" size={20} className={`text-primary-foreground transition-transform ${invoicesOpen ? 'rotate-180' : ''}`} />
                     </span>
-                  </header>
+                  </button>
 
+                  {invoicesOpen && (
                   <div className="p-4 space-y-4">
                     {invoices.length === 0 ? (
                       <div className="py-8 text-center text-ink-secondary text-body-sm">
@@ -491,6 +501,7 @@ export function BayOpsDetailPage({ session }) {
                       })
                     )}
                   </div>
+                  )}
                 </section>
 
                 {/* Weighments — same sections as the weighment record details */}

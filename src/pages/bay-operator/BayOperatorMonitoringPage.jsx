@@ -13,6 +13,7 @@ import { useToast } from '../../components/common/Toast';
 import { BaseDrawer } from '../../drawers/common/BaseDrawer';
 import { bayOperatorHistoryService } from '../../services/bayOperatorHistoryService';
 import { vehicleRegistrationService } from '../../services/vehicleRegistrationService';
+import { toAppPath } from '../../utils/appPath';
 
 const MASTER_CONTAINERS = [
   {
@@ -302,9 +303,9 @@ export function BayOperatorMonitoringPage({ session }) {
       if (isExitingRef.current) return;
       const anchor = e.target.closest('a[href]');
       if (!anchor) return;
-      const href = anchor.getAttribute('href');
+      const href = toAppPath(anchor.getAttribute('href'));
       if (!href || href.startsWith('#') || anchor.target === '_blank') return;
-      if (href === window.location.pathname) return;
+      if (href === toAppPath(window.location.pathname)) return;
       e.preventDefault();
       e.stopPropagation();
       setLeaveTarget({ type: 'path', path: href });

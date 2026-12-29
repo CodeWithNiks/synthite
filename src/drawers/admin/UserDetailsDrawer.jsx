@@ -1,5 +1,6 @@
 import React from 'react';
 import { BaseDrawer } from '../common/BaseDrawer';
+import { formatDateTime } from '../../utils/dateFormat';
 
 export function UserDetailsDrawer({
   user,
@@ -61,7 +62,7 @@ export function UserDetailsDrawer({
                 {user.active ? 'ACTIVE' : 'INACTIVE'}
               </span>
             </div>
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 border-b border-border-subtle pb-2">
               <span className="text-label-sm uppercase font-bold text-ink-secondary">
                 Account Lock
               </span>
@@ -71,6 +72,14 @@ export function UserDetailsDrawer({
                 }`}
               >
                 {user.locked ? 'LOCKED' : 'UNLOCKED'}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-label-sm uppercase font-bold text-ink-secondary">
+                Last Login
+              </span>
+              <span className="font-mono text-[12px] font-semibold text-ink-primary">
+                {user.lastLoginAt ? formatDateTime(user.lastLoginAt) : 'Never'}
               </span>
             </div>
           </div>

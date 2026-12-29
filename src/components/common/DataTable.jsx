@@ -1,4 +1,5 @@
 import React from 'react';
+import noDataImg from '../../assets/no-data.svg';
 
 /**
  * Common data table — same header, row height, padding and fonts everywhere.
@@ -92,7 +93,7 @@ export function DataTable({
           ) : !rows || rows.length === 0 ? (
             <tr>
               <td colSpan={colCount} className="text-center text-ink-secondary">
-                {emptyMessage}
+                <TableEmptyState message={emptyMessage} />
               </td>
             </tr>
           ) : (
@@ -140,6 +141,20 @@ function CellText({ column, row }) {
         </div>
       )}
     </>
+  );
+}
+
+export function TableEmptyState({ message = 'No records found.' }) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-2 py-2 whitespace-normal">
+      <img
+        src={noDataImg}
+        alt="No data"
+        className="w-36 h-auto select-none pointer-events-none"
+        draggable="false"
+      />
+      <span>{message}</span>
+    </div>
   );
 }
 

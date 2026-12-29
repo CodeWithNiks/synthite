@@ -10,6 +10,7 @@ import { useToast } from '../common/Toast';
 import { FilterBar, FilterSearchInput } from '../common/FilterBar';
 import { DataTable, ActiveStatusCell } from '../common/DataTable';
 import { sortRows } from '../../utils/sortRows';
+import { EditBayRelaxationDrawer } from '../../drawers/admin/EditBayRelaxationDrawer';
 
 const SORT_OPTIONS = [
   { value: 'default', label: 'Bay ID (Ascending)' },
@@ -65,6 +66,7 @@ export function BayMasterTab({ session }) {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [pendingToggle, setPendingToggle] = useState(null);
+  const [editingBay, setEditingBay] = useState(null);
 
   const stats = useMemo(() => {
     const total = bays.length;
@@ -139,6 +141,20 @@ export function BayMasterTab({ session }) {
     }
   };
 
+  const handleSaveRelaxation = ({ bayId, relaxationBeforeMin, relaxationAfterMin }) => {
+    const updated = bayMasterService.updateBay(bayId, {
+      relaxationBeforeMin,
+      relaxationAfterMin,
+    });
+    setBays(updated);
+    setEditingBay(null);
+    showToast({
+      variant: 'success',
+      title: `${bayId} Relaxation Time Updated`,
+      message: `Before: ${relaxationBeforeMin} min · After: ${relaxationAfterMin} min.`,
+    });
+  };
+
   return (
     <div className="space-y-4">
       {!plantConfig.bayAvailable && (
@@ -211,17 +227,17 @@ export function BayMasterTab({ session }) {
       {/* Table (Tablet & Laptop) */}
       <DataTable
         className="hidden md:block"
-        minWidth={900}
+        minWidth={1020}
         rows={paginatedBays}
         rowKey={(bay) => bay.bayId}
         emptyMessage="No bays match the selected filters."
         columns={[
-          { key: 'bayId', header: 'Bay ID', width: '14%', variant: 'id' },
-          { key: 'bayName', header: 'Bay Name', width: '26%' },
+          { key: 'bayId', header: 'Bay ID', width: '11%', variant: 'id' },
+          { key: 'bayName', header: 'Bay Name', width: '22%' },
           {
             key: 'materials',
             header: 'Materials',
-            width: '28%',
+            width: '23%',
             render: (bay) => (
               <div className="flex gap-1 overflow-hidden" title={(bay.materials || []).join(', ')}>
                 {(bay.materials || []).map((mat) => (
@@ -236,9 +252,20 @@ export function BayMasterTab({ session }) {
             ),
           },
           {
+            key: 'relaxation',
+            header: 'Relaxation Time',
+            width: '15%',
+            render: (bay) => (
+              <div className="font-mono text-[12.5px] leading-snug text-ink-primary">
+                <div className="truncate">Before: {bay.relaxationBeforeMin ?? 30} min</div>
+                <div className="truncate text-ink-secondary">After: {bay.relaxationAfterMin ?? 30} min</div>
+              </div>
+            ),
+          },
+          {
             key: 'micro',
             header: 'Special Micro-Weighment',
-            width: '17%',
+            width: '13%',
             render: (bay) => (
               <ActiveStatusCell
                 active={bay.specialMicroWeighment}
@@ -253,13 +280,30 @@ export function BayMasterTab({ session }) {
           {
             key: 'status',
             header: 'Status',
-            width: '15%',
+            width: '10%',
             render: (bay) => (
               <ActiveStatusCell
                 active={bay.active}
                 onRequestToggle={(val) => handleRequestToggleActive(bay, val)}
                 label={`Toggle active status for ${bay.bayId}`}
               />
+            ),
+          },
+          {
+            key: 'action',
+            header: 'Action',
+            width: '6%',
+            align: 'right',
+            render: (bay) => (
+              <button
+                type="button"
+                onClick={() => setEditingBay(bay)}
+                className="h-8 w-8 border border-border-subtle bg-surface-bright hover:bg-secondary-container inline-flex items-center justify-center text-primary dark:text-primary-tint"
+                title="Edit Relaxation Time"
+                aria-label={`Edit relaxation time for ${bay.bayId}`}
+              >
+                <Icon name="edit" size={17} />
+              </button>
             ),
           },
         ]}
@@ -296,6 +340,20 @@ export function BayMasterTab({ session }) {
                     {mat}
                   </span>
                 ))}
+              </div>
+              <div className="flex items-center justify-between text-[12px] font-mono text-ink-secondary">
+                <span>
+                  Before: {bay.relaxationBeforeMin ?? 30} min · After: {bay.relaxationAfterMin ?? 30} min
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setEditingBay(bay)}
+                  className="h-8 w-8 border border-border-subtle bg-surface-bright hover:bg-secondary-container inline-flex items-center justify-center text-primary dark:text-primary-tint"
+                  title="Edit Relaxation Time"
+                  aria-label={`Edit relaxation time for ${bay.bayId}`}
+                >
+                  <Icon name="edit" size={16} />
+                </button>
               </div>
               <div className="flex items-center justify-between pt-2 border-t border-border-subtle">
                 <div className="flex items-center gap-2">
@@ -342,6 +400,13 @@ export function BayMasterTab({ session }) {
         variant="primary"
         title={pendingToggle?.title || ''}
         description={pendingToggle?.description || ''}
+      />
+
+      <EditBayRelaxationDrawer
+        isOpen={Boolean(editingBay)}
+        onClose={() => setEditingBay(null)}
+        bay={editingBay}
+        onSave={handleSaveRelaxation}
       />
     </div>
   );

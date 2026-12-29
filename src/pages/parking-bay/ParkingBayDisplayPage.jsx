@@ -3,9 +3,11 @@ import { createPortal } from 'react-dom';
 import { formatDateTime } from '../../utils/dateFormat';
 import { useNavigate } from 'react-router-dom';
 import { BrandMark } from '../../components/common/BrandMark';
+import { TableEmptyState } from '../../components/common/DataTable';
 import { Icon } from '../../components/common/Icon';
 import { useToast } from '../../components/common/Toast';
 import { authService } from '../../services/authService';
+import { plantConfigService } from '../../services/plantConfigService';
 import { vehicleRegistrationService } from '../../services/vehicleRegistrationService';
 import { getBayAllocatorStatus } from '../bay-allocator/bayAllocatorHelpers';
 
@@ -17,7 +19,8 @@ const TV_ITEMS_STORAGE_KEY = 'synthite_uws_parking_bay_tv_items';
 function getStoredPageSize() {
   try {
     const raw = localStorage.getItem(TV_ROWS_STORAGE_KEY);
-    if (!raw) return 8;
+    // No choice made on this TV yet → Plant Configuration › Parking Bay TV › Rows per Page.
+    if (!raw) return Math.min(12, Math.max(1, Number(plantConfigService.getConfig().parkingDisplayRowsPerPage) || 8));
     const parsed = parseInt(raw, 10);
     if (Number.isNaN(parsed)) return 8;
     return Math.min(12, Math.max(1, parsed));
@@ -112,7 +115,8 @@ export function ParkingBayDisplayPage({ session }) {
   useEffect(() => {
     const clockTimer = setInterval(() => setNow(new Date()), 1000);
     const syncRecords = () => setRecords(vehicleRegistrationService.getAll(session?.plantId));
-    const syncTimer = setInterval(syncRecords, 3000);
+    const refreshMs = Math.max(1, Number(plantConfigService.getConfig().parkingDisplayRefreshSeconds) || 3) * 1000;
+    const syncTimer = setInterval(syncRecords, refreshMs);
     const handleStorage = (e) => {
       if (e.key === TV_ROWS_STORAGE_KEY) {
         const next = getStoredPageSize();
@@ -165,11 +169,12 @@ export function ParkingBayDisplayPage({ session }) {
     }
   }, [boardRows]);
 
-  // Auto-advance TV page every 10 seconds
+  // Auto-advance TV page (Plant Configuration › Parking Bay TV › Page Rotation Interval)
   useEffect(() => {
+    const rotateSeconds = Math.max(3, Number(plantConfigService.getConfig().parkingDisplayPageSeconds) || TV_ROTATE_SECONDS);
     const pageTimer = setInterval(() => {
       setPageIndex((prev) => (prev + 1) % totalPages);
-    }, TV_ROTATE_SECONDS * 1000);
+    }, rotateSeconds * 1000);
     return () => clearInterval(pageTimer);
   }, [totalPages]);
 
@@ -260,28 +265,35 @@ export function ParkingBayDisplayPage({ session }) {
 
       {/* Airport FIDS Table — No Vertical Scroll, Fixed Columns with Ellipsis, Auto-Paging */}
       <main className="flex-1 min-w-0 overflow-x-auto overflow-y-hidden">
-        <table className="w-full min-w-[720px] table-fixed text-left border-collapse">
+        <table className="w-full min-w-[860px] table-fixed text-left border-collapse">
           <thead>
             <tr className="bg-[#0F3D7A] text-white border-b border-[#1E3A8A] font-display text-[15px] sm:text-[17px] font-extrabold uppercase tracking-wider">
-              <th className="w-[22%] px-6 py-4 truncate">VEHICLE NO.</th>
-              <th className="w-[15%] px-6 py-4 truncate">OPERATION</th>
-              <th className="w-[16%] px-6 py-4 truncate">ALLOCATED BAY</th>
-              <th className="w-[22%] px-6 py-4 truncate">ALLOCATED TIME</th>
-              <th className="w-[25%] px-6 py-4 text-center truncate">BOARDING STATUS</th>
+              <th className="w-[18%] px-6 py-4 truncate">VEHICLE NO.</th>
+              <th className="w-[20%] px-6 py-4 truncate">COMPANY NAME</th>
+              <th className="w-[12%] px-6 py-4 truncate">OPERATION</th>
+              <th className="w-[14%] px-6 py-4 truncate">ALLOCATED BAY</th>
+              <th className="w-[17%] px-6 py-4 truncate">ALLOCATED TIME</th>
+              <th className="w-[19%] px-6 py-4 text-center truncate">BOARDING STATUS</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#1E293B]">
             {visibleRows.length === 0 ? (
               <tr>
                 <td
-                  colSpan={5}
+                  colSpan={6}
                   className="px-6 py-16 text-center font-mono text-headline-md text-[#64748B]"
                 >
-                  NO VEHICLES CURRENTLY ALLOTTED OR AWAITING ALLOTMENT
+                  <TableEmptyState message="NO VEHICLES CURRENTLY ALLOTTED OR AWAITING ALLOTMENT" />
                 </td>
               </tr>
             ) : (
-              visibleRows.map(({ rec, board }, idx) => (
+              visibleRows.map(({ rec, board }, idx) => {
+                const companyName =
+                  rec.invoices?.[0]?.outsideCompany ||
+                  rec.invoices?.[0]?.companyLabel ||
+                  rec.invoices?.[0]?.insideCompany ||
+                  '—';
+                return (
                 <tr
                   key={rec.id}
                   className={idx % 2 === 0 ? 'bg-[#070E1A]' : 'bg-[#0B1424]'}
@@ -292,6 +304,11 @@ export function ParkingBayDisplayPage({ session }) {
                       title={rec.vehicleNumber}
                     >
                       {rec.vehicleNumber}
+                    </span>
+                  </td>
+                  <td className="px-6 py-4 text-body-md font-semibold text-[#E2E8F0] overflow-hidden">
+                    <span className="block truncate" title={companyName}>
+                      {companyName}
                     </span>
                   </td>
                   <td className="px-6 py-4 font-mono text-body-md uppercase text-[#E2E8F0] overflow-hidden">
@@ -331,7 +348,8 @@ export function ParkingBayDisplayPage({ session }) {
                     </span>
                   </td>
                 </tr>
-              ))
+                );
+              })
             )}
           </tbody>
         </table>

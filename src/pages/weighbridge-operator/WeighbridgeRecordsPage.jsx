@@ -3,7 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Navbar } from '../../components/common/Navbar';
 import { WeighbridgeRecordsView } from '../../components/weighbridge/WeighbridgeRecordsView';
 
-export function WeighbridgeRecordsPage({ session }) {
+export function WeighbridgeRecordsPage({ session, admin = false }) {
+  const base = admin ? '/admin/weighbridge/records' : '/weighbridge-operator/records';
   const navigate = useNavigate();
   const { id } = useParams();
 
@@ -15,8 +16,9 @@ export function WeighbridgeRecordsPage({ session }) {
         <div className="max-w-content w-full mx-auto flex-1 flex flex-col">
           <WeighbridgeRecordsView
             recordId={id}
-            onSelectRecord={(rec) => navigate(`/weighbridge-operator/records/${rec.id}`)}
-            onBackToRecords={() => navigate('/weighbridge-operator/records')}
+            onSelectRecord={(rec) => navigate(`${base}/${rec.id}`)}
+            onBackToRecords={() => navigate(base)}
+            recordsBasePath={base}
           />
         </div>
       </main>

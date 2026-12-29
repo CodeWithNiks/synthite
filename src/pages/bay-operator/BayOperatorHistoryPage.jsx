@@ -2,9 +2,10 @@ import React, { useMemo, useState } from 'react';
 import { formatDateTime } from '../../utils/dateFormat';
 import { useNavigate } from 'react-router-dom';
 import { CustomDatePicker } from '../../components/common/CustomDatePicker';
+import { TableEmptyState } from '../../components/common/DataTable';
 import { Icon } from '../../components/common/Icon';
 import { BayOperationShell } from '../../components/bay-operator/BayOperationShell';
-import { getSessionBayId, getBayDisplay, isSameBay } from '../../utils/bayDisplay';
+import { getSessionBayId, getBayDisplay, getBayDisplayAny, isSameBay } from '../../utils/bayDisplay';
 import { Pagination } from '../../components/common/Pagination';
 import { SearchableSelect } from '../../components/common/SearchableSelect';
 import { StatusBadge } from '../../components/common/StatusBadge';
@@ -13,6 +14,7 @@ import { SummaryKpiStrip } from '../../components/common/SummaryKpiStrip';
 import { FilterBar, FilterSearchInput } from '../../components/common/FilterBar';
 import { getInvoiceNumbersLabel, getPoNumbersLabel } from '../../models/vehicleRegistrationModel';
 import { sortRows } from '../../utils/sortRows';
+import { BAY_FILTER_OPTIONS } from '../../utils/bayOptions';
 
 const SORT_OPTIONS = [
   { value: 'newest', label: 'Newest First', get: (r) => `${r.date || ''} ${r.startedAt || ''}`.trim(), dir: 'desc' },
@@ -53,10 +55,17 @@ function getBayStatusVariant(status) {
 export function BayOperatorHistoryPage({ session, mode = 'microweighment' }) {
   const navigate = useNavigate();
   // Bay operator login: same records, limited to the operator's own bay, with the sidebar.
-  const isBayOps = mode === 'bay-ops';
-  const basePath = isBayOps ? '/bay-operator/weighments' : '/microweighment-operator/history';
+  // Admin: same records for every bay (Bay filter), admin sidebar, read-only.
+  const isAdmin = mode === 'admin';
+  const isBayOps = mode === 'bay-ops' || isAdmin;
+  const basePath = isAdmin
+    ? '/admin/bay-operator/weighments'
+    : isBayOps
+      ? '/bay-operator/weighments'
+      : '/microweighment-operator/history';
+  const [bayFilter, setBayFilter] = useState('');
   const terminalPath = isBayOps ? '/bay-operator/terminal' : '/microweighment-operator/terminal';
-  const assignedBayId = isBayOps ? getSessionBayId(session) || 'BAY-01' : null;
+  const assignedBayId = isBayOps && !isAdmin ? getSessionBayId(session) || 'BAY-01' : null;
   const assignedBay = isBayOps ? getBayDisplay(assignedBayId) : null;
   const [searchQuery, setSearchQuery] = useState('');
   const [fromDate, setFromDate] = useState('');
@@ -70,7 +79,7 @@ export function BayOperatorHistoryPage({ session, mode = 'microweighment' }) {
 
   const allRecords = useMemo(() => {
     const all = bayOperatorHistoryService.getAll();
-    return isBayOps ? all.filter((r) => isSameBay(r.allottedBay, assignedBayId)) : all;
+    return assignedBayId ? all.filter((r) => isSameBay(r.allottedBay, assignedBayId)) : all;
   }, [isBayOps, assignedBayId]);
 
   const stats = useMemo(() => {
@@ -93,6 +102,7 @@ export function BayOperatorHistoryPage({ session, mode = 'microweighment' }) {
       const anyAnomaly = rec.hasAnomaly || getAnomalyCount(rec) > 0;
       if (anomalyFilter === 'yes' && !anyAnomaly) return false;
       if (anomalyFilter === 'no' && anyAnomaly) return false;
+      if (bayFilter && !isSameBay(rec.allottedBay, bayFilter)) return false;
       if (!q) return true;
       return (
         (rec.txnNumber || '').toLowerCase().includes(q) ||
@@ -101,7 +111,7 @@ export function BayOperatorHistoryPage({ session, mode = 'microweighment' }) {
         (rec.allottedBay || '').toLowerCase().includes(q)
       );
     });
-  }, [allRecords, searchQuery, fromDate, endDate, operationFilter, statusFilter, anomalyFilter]);
+  }, [allRecords, searchQuery, fromDate, endDate, operationFilter, statusFilter, anomalyFilter, bayFilter]);
 
   const sortedRows = useMemo(() => sortRows(filteredRecords, sortBy, SORT_OPTIONS), [filteredRecords, sortBy]);
   const paginatedRecords = useMemo(() => {
@@ -110,13 +120,14 @@ export function BayOperatorHistoryPage({ session, mode = 'microweighment' }) {
   }, [sortedRows, currentPage, pageSize]);
 
   return (
-    <BayOperationShell isBayOps={isBayOps} session={session}>
+    <BayOperationShell isBayOps={isBayOps} admin={isAdmin} session={session}>
 
       <main className="flex-1 min-w-0 p-3 sm:p-4 lg:p-6">
         <div className="max-w-content w-full mx-auto space-y-3">
           {/* Header Card */}
           <div className="uws-card rounded-none p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
+              {!isAdmin && (
               <button
                 type="button"
                 onClick={() => navigate(terminalPath)}
@@ -125,13 +136,15 @@ export function BayOperatorHistoryPage({ session, mode = 'microweighment' }) {
                 <Icon name="arrow_back" size={16} />
                 Back
               </button>
+              )}
               <div>
                 <h1 className="font-display text-headline-lg text-ink-primary">
-                  {isBayOps ? 'Weighment Records' : 'Bay Operation Listing'}
+                  {isBayOps ? 'Micro-Weighment Records' : 'Bay Operation Listing'}
                 </h1>
                 <div className="font-mono text-mono-sm text-primary dark:text-primary-tint font-bold">
                   {filteredRecords.length} RECORDS
                   {assignedBay ? ` · ${assignedBay.label || assignedBayId}` : ''}
+                  {isAdmin ? ` · ${bayFilter ? BAY_FILTER_OPTIONS.find((b) => b.value === bayFilter)?.label || bayFilter : 'ALL BAYS'}` : ''}
                 </div>
               </div>
             </div>
@@ -203,6 +216,19 @@ export function BayOperatorHistoryPage({ session, mode = 'microweighment' }) {
               }}
               placeholder="Search Visit ID, vehicle, bay..."
             />
+            {isAdmin && (
+              <SearchableSelect
+                value={bayFilter}
+                onChange={(v) => {
+                  setBayFilter(v);
+                  setCurrentPage(1);
+                }}
+                options={BAY_FILTER_OPTIONS}
+                allValue=""
+                allLabel="All Bays"
+                placeholder="Bay"
+              />
+            )}
             <CustomDatePicker
               value={fromDate}
               onChange={(v) => {
@@ -228,6 +254,7 @@ export function BayOperatorHistoryPage({ session, mode = 'microweighment' }) {
                 setCurrentPage(1);
               }}
               options={OPERATION_OPTIONS}
+              allValue=""
               allLabel="All Operations"
               placeholder="Operation"
               searchable={false}
@@ -239,6 +266,7 @@ export function BayOperatorHistoryPage({ session, mode = 'microweighment' }) {
                 setCurrentPage(1);
               }}
               options={STATUS_OPTIONS}
+              allValue=""
               allLabel="All Statuses"
               placeholder="Status"
               searchable={false}
@@ -250,6 +278,7 @@ export function BayOperatorHistoryPage({ session, mode = 'microweighment' }) {
                 setCurrentPage(1);
               }}
               options={ANOMALY_OPTIONS}
+              allValue=""
               allLabel="All Screening"
               placeholder="Anomaly"
               searchable={false}
@@ -259,29 +288,36 @@ export function BayOperatorHistoryPage({ session, mode = 'microweighment' }) {
           {/* Table (Tablet & Laptop) — Fixed column widths */}
           <div className="hidden md:block uws-card rounded-none overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="uws-table w-full min-w-[1080px] table-fixed text-left border-collapse">
+              <table className="uws-table w-full min-w-[1440px] table-fixed text-left border-collapse">
                 <thead className="bg-primary text-primary-foreground font-mono text-label-sm uppercase">
                   <tr>
-                    <th className="w-[14%] px-4 py-3">Visit ID / Time</th>
-                    <th className="w-[14%] px-4 py-3">Vehicle</th>
-                    <th className="w-[16%] px-4 py-3">Operation / Type</th>
-                    <th className="w-[15%] px-4 py-3">Invoice / PO Number</th>
-                    <th className="w-[12%] px-4 py-3">Weights / Net</th>
-                    <th className="w-[12%] px-4 py-3">Anomaly</th>
-                    <th className="w-[11%] px-4 py-3">Bay Status</th>
-                    <th className="w-[6%] px-4 py-3 text-right">Action</th>
+                    <th className="w-[12%] px-4 py-3">Weighment ID</th>
+                    <th className="w-[13%] px-4 py-3">Visit ID / Time</th>
+                    <th className="w-[9%] px-4 py-3">Bay</th>
+                    <th className="w-[11%] px-4 py-3">Vehicle</th>
+                    <th className="w-[12%] px-4 py-3">Operation / Type</th>
+                    <th className="w-[12%] px-4 py-3">Invoice / PO Number</th>
+                    <th className="w-[10%] px-4 py-3">Weights / Net</th>
+                    <th className="w-[8%] px-4 py-3">Anomaly</th>
+                    <th className="w-[8%] px-4 py-3">Bay Status</th>
+                    <th className="w-[5%] px-4 py-3 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-subtle text-body-sm">
                   {paginatedRecords.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="py-10 text-center text-ink-secondary">
-                        No bay operation records found.
+                      <td colSpan={10} className="py-10 text-center text-ink-secondary">
+                        <TableEmptyState message="No bay operation records found." />
                       </td>
                     </tr>
                   ) : (
                     paginatedRecords.map((rec) => (
                       <tr key={rec.id} className="hover:bg-surface-low transition-colors">
+                        <td className="px-4 py-2.5 truncate">
+                          <span className="font-mono font-bold text-ink-primary truncate block max-w-full" title={rec.id}>
+                            {rec.id}
+                          </span>
+                        </td>
                         <td className="px-4 py-2.5 truncate">
                           <span className="font-mono font-bold text-primary dark:text-primary-tint truncate block max-w-full"
                             title={rec.txnNumber}
@@ -294,10 +330,18 @@ export function BayOperatorHistoryPage({ session, mode = 'microweighment' }) {
                         </td>
                         <td className="px-4 py-2.5 truncate">
                           <div className="font-mono font-bold text-ink-primary truncate">
+                            {getBayDisplayAny(rec.allottedBay)?.code || rec.allottedBay || '—'}
+                          </div>
+                          <div className="text-mono-sm text-ink-secondary truncate">
+                            {getBayDisplayAny(rec.allottedBay)?.name || ''}
+                          </div>
+                        </td>
+                        <td className="px-4 py-2.5 truncate">
+                          <div className="font-mono font-bold text-ink-primary truncate">
                             {rec.vehicleNumber}
                           </div>
                           <div className="text-[11px] text-ink-secondary truncate">
-                            {rec.vehicleTypeLabel} · {rec.allottedBay}
+                            {rec.vehicleTypeLabel}
                           </div>
                         </td>
                         <td className="px-4 py-2.5 truncate">

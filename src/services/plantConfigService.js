@@ -11,7 +11,67 @@ const DEFAULT_CONFIG = {
   // Weighbridge weighment timings (minutes; decimals allowed, e.g. 0.08 ≈ 5s)
   weighmentWaitingMinutes: 5 / 60,
   weighmentStabilisingMinutes: 10 / 60,
+
+  // ---- Operator configuration (Plant Configuration → Operator sections) ----
+  // Vehicle Entry Operator
+  anprEnabled: true,
+  plateOverrideFingerprint: true,
+  invoiceOcrEnabled: true,
+  driverPhotoRequired: true,
+  maxInvoicesPerVehicle: 10,
+  allowCourierMultipleInvoices: true,
+  // Bay Allocator (allocatedRelaxationMinutes above)
+  defaultSlotDurationMinutes: 60,
+  maxReallotments: 3,
+  autoSlotOverdue: true,
+  allocationRejectReasonRequired: true,
+  // Parking Bay TV
+  parkingDisplayRefreshSeconds: 3,
+  parkingDisplayPageSeconds: 10,
+  parkingDisplayRowsPerPage: 8,
+  // Gate Entry Operator
+  gateEntryAnprMatch: true,
+  gateEntryOverrideAllowed: true,
+  blockSlotOverdueAtEntry: true,
+  blockUnregisteredAtEntry: true,
+  // Weighbridge Operator (waiting / stabilising above)
+  invoiceVariancePercent: 2,
+  invoiceVarianceMinKg: 50,
+  tareValidityDays: 30,
+  driverOutOfCabinCheck: true,
+  // Bay QR Scanner
+  bayQrOverrideAllowed: true,
+  wrongBayAlert: true,
+  // Bay Operator
+  bayDwellThresholdMinutes: 90,
+  materialRejectReasonRequired: true,
+  bayInRequiresQr: true,
+  loadingEntriesAllowed: true,
+  // Microweighment Operator
+  microWeighmentEnabled: true,
+  anomalyDetectionEnabled: true,
+  maxAnomalyRuns: 3,
+  monitoringRefreshSeconds: 3,
+  // Gate Exit Operator (suspiciousTxnFlagMinutes above)
+  maxReentriesPerVisit: 10,
+  reentryApprovalAtExit: true,
+  exitOverrideAllowed: true,
+  weighmentSlipRequiredAtExit: true,
 };
+
+/** Default value of every plant setting (used by "Reset to Defaults"). */
+export const PLANT_CONFIG_DEFAULTS = DEFAULT_CONFIG;
+
+/**
+ * Invoice weight tolerance (KG) for a declared quantity: the larger of the configured
+ * percentage and the minimum allowance (defaults: 2% or 50 KG).
+ */
+export function invoiceToleranceKg(declaredKg, config) {
+  const cfg = config || plantConfigService.getConfig();
+  const pct = Number(cfg.invoiceVariancePercent ?? 2);
+  const min = Number(cfg.invoiceVarianceMinKg ?? 50);
+  return Math.max(min, Math.round((Number(declaredKg) || 0) * (pct / 100)));
+}
 
 /** Formats a minutes value as "0.08 min (5s)" for display. */
 export function formatMinutes(min) {

@@ -3,6 +3,7 @@ import { formatDate } from '../../utils/dateFormat';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { CustomDatePicker } from '../../components/common/CustomDatePicker';
 import { ExportModal, exportRecords } from '../../components/common/ExportModal';
+import { TableEmptyState } from '../../components/common/DataTable';
 import { Icon } from '../../components/common/Icon';
 import { Navbar } from '../../components/common/Navbar';
 import { Pagination } from '../../components/common/Pagination';
@@ -69,7 +70,8 @@ function expandRecordsToEntries(records) {
   return rows;
 }
 
-export function VehicleListingPage({ session }) {
+export function VehicleListingPage({ session, admin = false }) {
+  const listBase = admin ? '/admin/vehicle-entry/listing' : '/vehicle-entry-operator/vehicle-listing';
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -296,6 +298,7 @@ export function VehicleListingPage({ session }) {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                {!admin && (
                 <button
                   type="button"
                   onClick={() => navigate('/vehicle-entry-operator/vehicle-registration')}
@@ -304,6 +307,8 @@ export function VehicleListingPage({ session }) {
                   <Icon name="add" size={17} />
                   Add Vehicle
                 </button>
+                )}
+                {!admin && (
                 <button
                   type="button"
                   onClick={() => navigate('/vehicle-entry-operator/re-entry')}
@@ -312,6 +317,7 @@ export function VehicleListingPage({ session }) {
                   <Icon name="replay" size={17} />
                   Add Re-entry
                 </button>
+                )}
                 <button
                   type="button"
                   onClick={handleClearFilters}
@@ -479,7 +485,7 @@ export function VehicleListingPage({ session }) {
                   ) : filteredRecords.length === 0 ? (
                     <tr>
                       <td colSpan={8} className="px-4 py-10 text-center text-ink-secondary">
-                        No vehicles match the selected filters.
+                        <TableEmptyState message="No vehicles match the selected filters." />
                       </td>
                     </tr>
                   ) : (
@@ -557,7 +563,7 @@ export function VehicleListingPage({ session }) {
                             type="button"
                             onClick={() =>
                               navigate(
-                                `/vehicle-entry-operator/vehicle-listing/${rec.id}?entry=${rec.invoiceIndex}`,
+                                `${listBase}/${rec.id}?entry=${rec.invoiceIndex}`,
                                 {
                                   state: {
                                     invoiceIndex: rec.invoiceIndex,
@@ -569,9 +575,9 @@ export function VehicleListingPage({ session }) {
                             }
                             title="View Details"
                             aria-label="View Details"
-                            className="inline-flex items-center justify-center p-1.5 text-primary hover:text-primary-container transition-colors duration-state ease-state"
+                            className="h-8 w-8 border border-border-subtle bg-surface-bright hover:bg-secondary-container inline-flex items-center justify-center text-primary dark:text-primary-tint transition-colors duration-state ease-state"
                           >
-                            <Icon name="open_in_new" size={18} />
+                            <Icon name="open_in_new" size={17} />
                           </button>
                         </td>
                       </tr>

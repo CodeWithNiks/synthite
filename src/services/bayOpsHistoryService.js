@@ -1,7 +1,7 @@
 import { deriveSeedInvoiceNumber, deriveSeedPoNumber } from '../models/vehicleRegistrationModel';
 import { getDemoBayEntries } from '../utils/demoBayOperations';
 
-const BAY_OPS_HISTORY_KEY = 'synthite_uws_bay_ops_history_v2';
+const BAY_OPS_HISTORY_KEY = 'synthite_uws_bay_ops_history_v3';
 
 // PO number and invoice number are separate fields; older records get stable demo values.
 function withInvoiceRefs(item) {
@@ -98,6 +98,7 @@ export const bayOpsHistoryService = {
   getAll(bayId) {
     try {
       localStorage.removeItem('synthite_uws_bay_ops_history_v1');
+      localStorage.removeItem('synthite_uws_bay_ops_history_v2');
     } catch {
       // ignore
     }

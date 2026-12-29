@@ -1,6 +1,10 @@
 import React from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { AdminAuditLogsPage } from '../pages/admin/AdminAuditLogsPage';
 import { AdminDashboardPage } from '../pages/admin/AdminDashboardPage';
+import { AdminGalleriesRecordingsPage } from '../pages/admin/AdminGalleriesRecordingsPage';
+import { AdminHistoryPage } from '../pages/admin/AdminHistoryPage';
+import { AdminLoginHistoryPage } from '../pages/admin/AdminLoginHistoryPage';
 import { AdminLoginPage } from '../pages/admin/AdminLoginPage';
 import { ADMIN_LOGIN_LOCKED } from '../utils/featureFlags';
 import { AdminMasterDataPage } from '../pages/admin/AdminMasterDataPage';
@@ -48,11 +52,25 @@ import { WeighbridgeOperatorLoginPage } from '../pages/weighbridge-operator/Weig
 import { WeighbridgeRecordsPage } from '../pages/weighbridge-operator/WeighbridgeRecordsPage';
 import { WeighbridgeTerminalPage } from '../pages/weighbridge-operator/WeighbridgeTerminalPage';
 import { authService } from '../services/authService';
+import { BayAllocatorListingView } from '../pages/bay-allocator/BayAllocatorListingView';
+import { AdminFrame } from '../components/admin/AdminFrame';
+import { DriverRecordsPage } from '../pages/admin/master-records/DriverRecordsPage';
+import { DriverRecordDetailPage } from '../pages/admin/master-records/DriverRecordDetailPage';
+import { VehicleRecordsPage } from '../pages/admin/master-records/VehicleRecordsPage';
+import { VehicleRecordDetailPage } from '../pages/admin/master-records/VehicleRecordDetailPage';
+import { VisitRecordsPage } from '../pages/admin/master-records/VisitRecordsPage';
+import { VisitRecordDetailPage } from '../pages/admin/master-records/VisitRecordDetailPage';
+import { NotFoundPage } from '../pages/errors/NotFoundPage';
+import { RestrictedAccessPage } from '../pages/errors/RestrictedAccessPage';
 
 function ProtectedRoute({ children, loginPath = '/login' }) {
   const session = authService.getStoredSession();
   if (!session) {
     return <Navigate to={loginPath} replace />;
+  }
+  // Admin pages: signed in, but not as Admin → 403 Restricted Access.
+  if (loginPath === '/admin/login' && session.role !== 'Admin') {
+    return <RestrictedAccessPage />;
   }
   return React.cloneElement(children, { session });
 }
@@ -352,6 +370,244 @@ export function AppRouter() {
         }
       />
       <Route
+        path="/admin/audit-logs"
+        element={
+          <ProtectedRoute loginPath="/admin/login">
+            <AdminAuditLogsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/history"
+        element={
+          <ProtectedRoute loginPath="/admin/login">
+            <AdminHistoryPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/login-history"
+        element={
+          <ProtectedRoute loginPath="/admin/login">
+            <AdminLoginHistoryPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/galleries-recordings"
+        element={
+          <ProtectedRoute loginPath="/admin/login">
+            <AdminGalleriesRecordingsPage />
+          </ProtectedRoute>
+        }
+      />
+      {/* Admin master records: every vehicle / driver and their visits */}
+      <Route
+        path="/admin/master-records/vehicles"
+        element={
+          <ProtectedRoute loginPath="/admin/login">
+            <AdminFrame>
+              <VehicleRecordsPage />
+            </AdminFrame>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/master-records/vehicles/:id"
+        element={
+          <ProtectedRoute loginPath="/admin/login">
+            <AdminFrame>
+              <VehicleRecordDetailPage />
+            </AdminFrame>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/master-records/drivers"
+        element={
+          <ProtectedRoute loginPath="/admin/login">
+            <AdminFrame>
+              <DriverRecordsPage />
+            </AdminFrame>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/master-records/drivers/:id"
+        element={
+          <ProtectedRoute loginPath="/admin/login">
+            <AdminFrame>
+              <DriverRecordDetailPage />
+            </AdminFrame>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/master-records/visits"
+        element={
+          <ProtectedRoute loginPath="/admin/login">
+            <AdminFrame>
+              <VisitRecordsPage />
+            </AdminFrame>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/master-records/visits/:id"
+        element={
+          <ProtectedRoute loginPath="/admin/login">
+            <AdminFrame>
+              <VisitRecordDetailPage />
+            </AdminFrame>
+          </ProtectedRoute>
+        }
+      />
+      {/* Admin read-only views of the operator listings (sidebar groups in ADMIN_NAV) */}
+      <Route
+        path="/admin/vehicle-entry/listing"
+        element={
+          <ProtectedRoute loginPath="/admin/login">
+            <AdminFrame>
+              <VehicleListingPage admin />
+            </AdminFrame>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/vehicle-entry/listing/:id"
+        element={
+          <ProtectedRoute loginPath="/admin/login">
+            <AdminFrame>
+              <VehicleDetailPage admin />
+            </AdminFrame>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/bay-allocator/awaiting-allotment"
+        element={
+          <ProtectedRoute loginPath="/admin/login">
+            <BayAllocatorListingView admin title="Awaiting Allotment" awaitingOnly />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/bay-allocator/slot-overdue"
+        element={
+          <ProtectedRoute loginPath="/admin/login">
+            <BayAllocatorListingView admin title="Slot Overdue" overdueOnly />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/bay-allocator/vehicle-listing"
+        element={
+          <ProtectedRoute loginPath="/admin/login">
+            <BayAllocatorListingView admin title="Vehicle Listing" />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/bay-allocator/vehicle-listing/:id"
+        element={
+          <ProtectedRoute loginPath="/admin/login">
+            <BayAllocatorDetailPage admin />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/bay-operator/records"
+        element={
+          <ProtectedRoute loginPath="/admin/login">
+            <BayOpsRecordsPage admin />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/bay-operator/records/:id"
+        element={
+          <ProtectedRoute loginPath="/admin/login">
+            <BayOpsDetailPage admin />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/bay-operator/weighments"
+        element={
+          <ProtectedRoute loginPath="/admin/login">
+            <BayOperatorHistoryPage mode="admin" />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/bay-operator/weighments/:id"
+        element={
+          <ProtectedRoute loginPath="/admin/login">
+            <BayOperatorDetailPage mode="admin" />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/weighbridge/records"
+        element={
+          <ProtectedRoute loginPath="/admin/login">
+            <AdminFrame>
+              <WeighbridgeRecordsPage admin />
+            </AdminFrame>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/weighbridge/records/:id"
+        element={
+          <ProtectedRoute loginPath="/admin/login">
+            <AdminFrame>
+              <WeighbridgeRecordsPage admin />
+            </AdminFrame>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/entry-gate/records"
+        element={
+          <ProtectedRoute loginPath="/admin/login">
+            <AdminFrame>
+              <MainEntryGateHistoryPage admin />
+            </AdminFrame>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/entry-gate/records/:id"
+        element={
+          <ProtectedRoute loginPath="/admin/login">
+            <AdminFrame>
+              <MainEntryGateDetailPage admin />
+            </AdminFrame>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/exit-gate/records"
+        element={
+          <ProtectedRoute loginPath="/admin/login">
+            <AdminFrame>
+              <MainExitGateHistoryPage admin />
+            </AdminFrame>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/exit-gate/records/:id"
+        element={
+          <ProtectedRoute loginPath="/admin/login">
+            <AdminFrame>
+              <MainExitGateDetailPage admin />
+            </AdminFrame>
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path="/admin/roles-users"
         element={
           <ProtectedRoute loginPath="/admin/login">
@@ -359,7 +615,11 @@ export function AppRouter() {
           </ProtectedRoute>
         }
       />
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route
+        path="/restricted"
+        element={<RestrictedAccessPage />}
+      />
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
 }

@@ -51,6 +51,17 @@
     background-color: #1d4ed8;
   }
 
+  .uws-no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .uws-no-scrollbar::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
   /* Dark Mode Global Surface & Ink Overrides */
   html.dark body {
     background-color: #070e1a;
@@ -478,6 +489,18 @@
 /* classes on th/td are normalised automatically.                      */
 /* ------------------------------------------------------------------ */
 @layer components {
+  /* Table inside a card that already has a blue header (e.g. Visit History): use a
+     neutral header row so the two bars don't merge. */
+  .uws-subtable .uws-table thead tr,
+  .uws-subtable .uws-table thead th {
+    background-color: #E2E8F0 !important;
+    color: #0F172A !important;
+  }
+  html.dark .uws-subtable .uws-table thead tr,
+  html.dark .uws-subtable .uws-table thead th {
+    background-color: #334155 !important;
+    color: #F8FAFC !important;
+  }
   .uws-table thead tr,
   .uws-table thead th {
     @apply bg-primary text-primary-foreground border-0;
@@ -535,7 +558,8 @@
   /* Empty / "no results" row */
   .uws-table tbody td[colspan] {
     height: auto;
-    padding: 40px 16px;
+    max-height: none;
+    padding: 36px 16px;
   }
 }
 

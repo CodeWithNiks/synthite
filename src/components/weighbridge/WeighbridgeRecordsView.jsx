@@ -10,6 +10,7 @@ import { StatusBadge } from '../common/StatusBadge';
 import { SummaryKpiStrip } from '../common/SummaryKpiStrip';
 import { FilterBar, FilterSearchInput } from '../common/FilterBar';
 import { sortRows } from '../../utils/sortRows';
+import { toHref } from '../../utils/appPath';
 
 const SORT_OPTIONS = [
   { value: 'newest', label: 'Newest First', get: (r) => r.recordedAt, dir: 'desc' },
@@ -95,6 +96,7 @@ export function WeighbridgeRecordsView({
   onBackToRecords,
   onStartNew,
   onBackIdle,
+  recordsBasePath = '/weighbridge-operator/records',
 }) {
   const [records] = useState(() => weighbridgeRecordsService.getAll());
   const selectedRecord = useMemo(
@@ -765,7 +767,7 @@ export function WeighbridgeRecordsView({
                               </td>
                               <td className="px-3 py-2.5 text-right">
                                 <a
-                                  href={`/weighbridge-operator/records/${rec.id}`}
+                                  href={toHref(`${recordsBasePath}/${rec.id}`)}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className="h-8 w-8 hover:text-primary-container transition-colors inline-flex items-center justify-center text-primary"

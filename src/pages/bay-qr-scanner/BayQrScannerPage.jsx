@@ -370,7 +370,7 @@ export function BayQrScannerPage({ session }) {
                           </div>
                           <div>
                             <div className="text-label-sm uppercase text-ink-secondary">
-                              First Weight Time
+                              Initial Weight Time
                             </div>
                             <div className="font-mono font-bold text-ink-primary mt-0.5">
                               {qr.weighment.firstWeightTime ? formatTime(qr.weighment.firstWeightTime) : '—'}

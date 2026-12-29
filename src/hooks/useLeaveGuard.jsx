@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ConfirmModal } from '../components/common/ConfirmModal';
+import { toAppPath } from '../utils/appPath';
 
 /**
  * Reusable "unsaved work" leave guard with the app's centred warning modal.
@@ -104,9 +105,9 @@ export function useLeaveGuard({
       if (exitingRef.current) return;
       const anchor = e.target.closest?.('a[href]');
       if (!anchor) return;
-      const href = anchor.getAttribute('href');
+      const href = toAppPath(anchor.getAttribute('href'));
       if (!href || href.startsWith('#') || anchor.target === '_blank') return;
-      if (href === window.location.pathname) return;
+      if (href === toAppPath(window.location.pathname)) return;
       if (allowPathsRef.current.includes(href)) {
         exitingRef.current = true;
         return;

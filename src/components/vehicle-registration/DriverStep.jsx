@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { vehicleRegistrationService } from '../../services/vehicleRegistrationService';
 import { Icon } from '../common/Icon';
 import { ImagePreviewModal } from '../common/ImagePreviewModal';
+import { plantConfigService } from '../../services/plantConfigService';
 import { useToast } from '../common/Toast';
 
 export function DriverStep({ plateNumber, data, onChange, onReset, onGoToReentry, onNext }) {
@@ -117,7 +118,9 @@ export function DriverStep({ plateNumber, data, onChange, onReset, onGoToReentry
   };
 
   const handleContinue = () => {
-    if (!data.name.trim() || !data.phone.trim() || !data.licenseNumber.trim() || !data.photoDataUrl) {
+    // Plant Configuration › Vehicle Entry Operator › Driver Photo Required
+    const photoRequired = plantConfigService.getConfig().driverPhotoRequired !== false;
+    if (!data.name.trim() || !data.phone.trim() || !data.licenseNumber.trim() || (photoRequired && !data.photoDataUrl)) {
       showToast({
         variant: 'warning',
         title: 'Missing Driver Details',

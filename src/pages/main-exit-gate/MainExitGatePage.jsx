@@ -11,6 +11,7 @@ import { Navbar } from '../../components/common/Navbar';
 import { SearchableSelect } from '../../components/common/SearchableSelect';
 import { useToast } from '../../components/common/Toast';
 import { mainExitGateHistoryService } from '../../services/mainExitGateHistoryService';
+import { plantConfigService } from '../../services/plantConfigService';
 import {
   vehicleRegistrationService,
   createPlateCanvasDataUrl,
@@ -649,7 +650,8 @@ export function MainExitGatePage({ session }) {
                       )}
                     </div>
 
-                    {!statusOk && (
+                    {/* Plant Configuration › Gate Exit Operator › Exit Override Allowed */}
+                    {!statusOk && plantConfigService.getConfig().exitOverrideAllowed !== false && (
                       <button
                         type="button"
                         onClick={async () => {
@@ -737,6 +739,8 @@ export function MainExitGatePage({ session }) {
                       <Icon name="block" size={18} />
                       Reject Exit
                     </button>
+                    {/* Plant Configuration › Gate Exit Operator › Re-entry Approval at Exit */}
+                    {plantConfigService.getConfig().reentryApprovalAtExit !== false && (
                     <button
                       type="button"
                       onClick={() => setConfirmDecision('RE-ENTRY')}
@@ -746,6 +750,7 @@ export function MainExitGatePage({ session }) {
                       <Icon name="replay" size={18} />
                       Re-entry
                     </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setConfirmDecision('EXITED')}

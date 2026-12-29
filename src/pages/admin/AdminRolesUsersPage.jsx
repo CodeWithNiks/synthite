@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ConfirmModal } from '../../components/common/ConfirmModal';
+import { TableEmptyState } from '../../components/common/DataTable';
 import { Icon } from '../../components/common/Icon';
 import { Navbar } from '../../components/common/Navbar';
 import { Pagination } from '../../components/common/Pagination';
@@ -16,6 +17,7 @@ import { bayMasterService } from '../../services/bayMasterService';
 import { plantConfigService } from '../../services/plantConfigService';
 import { ADMIN_NAV } from './adminNav';
 import { FilterBar, FilterSearchInput } from '../../components/common/FilterBar';
+import { formatDate, formatTime } from '../../utils/dateFormat';
 import { sortRows } from '../../utils/sortRows';
 
 const SORT_OPTIONS = [
@@ -299,7 +301,7 @@ export function AdminRolesUsersPage({ session }) {
                 <button
                   type="button"
                   onClick={() => setActiveTab('users')}
-                  className={`px-3 rounded-none font-semibold text-body-sm inline-flex items-center gap-1.5 transition-colors ${
+                  className={`h-9 px-4 rounded-none font-semibold text-body-sm inline-flex items-center gap-1.5 transition-colors ${
  activeTab === 'users'
  ? 'bg-primary text-primary-foreground border border-primary'
  : 'uws-btn-secondary'
@@ -311,7 +313,7 @@ export function AdminRolesUsersPage({ session }) {
                 <button
                   type="button"
                   onClick={() => setActiveTab('roles')}
-                  className={`px-3 rounded-none font-semibold text-body-sm inline-flex items-center gap-1.5 transition-colors ${
+                  className={`h-9 px-4 rounded-none font-semibold text-body-sm inline-flex items-center gap-1.5 transition-colors ${
  activeTab === 'roles'
  ? 'bg-primary text-primary-foreground border border-primary'
  : 'uws-btn-secondary'
@@ -397,22 +399,23 @@ export function AdminRolesUsersPage({ session }) {
                 {/* Table (Tablet & Laptop) */}
                 <div className="hidden md:block uws-card rounded-none overflow-hidden">
                   <div className="overflow-x-auto">
-                    <table className="uws-table w-full min-w-[820px] table-fixed text-left border-collapse">
+                    <table className="uws-table w-full min-w-[960px] table-fixed text-left border-collapse">
                       <thead className="bg-primary text-primary-foreground font-mono text-label-sm uppercase">
                         <tr>
-                          <th className="w-[15%] px-4 py-3">Operator ID</th>
-                          <th className="w-[20%] px-4 py-3">Operator Name</th>
-                          <th className="w-[21%] px-4 py-3">Role</th>
-                          <th className="w-[15%] px-4 py-3">Status</th>
-                          <th className="w-[15%] px-4 py-3">Lock</th>
-                          <th className="w-[14%] px-4 py-3 text-right">Actions</th>
+                          <th className="w-[13%] px-4 py-3">Operator ID</th>
+                          <th className="w-[18%] px-4 py-3">Operator Name</th>
+                          <th className="w-[18%] px-4 py-3">Role</th>
+                          <th className="w-[14%] px-4 py-3">Last Login</th>
+                          <th className="w-[13%] px-4 py-3">Status</th>
+                          <th className="w-[13%] px-4 py-3">Lock</th>
+                          <th className="w-[11%] px-4 py-3 text-right">Actions</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border-subtle text-body-sm">
                         {paginated.length === 0 ? (
                           <tr>
-                            <td colSpan={6} className="py-10 text-center text-ink-secondary">
-                              No users match the selected filters.
+                            <td colSpan={7} className="py-10 text-center text-ink-secondary">
+                              <TableEmptyState message="No users match the selected filters." />
                             </td>
                           </tr>
                         ) : (
@@ -425,6 +428,22 @@ export function AdminRolesUsersPage({ session }) {
                                 {u.name}
                               </td>
                               <td className="px-4 py-2.5 text-ink-primary truncate">{u.role}</td>
+                              <td className="px-4 py-2.5">
+                                {u.lastLoginAt ? (
+                                  <div className="font-mono text-[12px] leading-snug">
+                                    <div className="text-ink-primary truncate">
+                                      {formatDate(u.lastLoginAt)}
+                                    </div>
+                                    <div className="text-ink-secondary text-[11px] truncate">
+                                      {formatTime(u.lastLoginAt)}
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <span className="font-mono text-[12px] text-ink-secondary">
+                                    Never
+                                  </span>
+                                )}
+                              </td>
                               <td className="px-4 py-2.5">
                                 <div className="flex items-center gap-2.5">
                                   <PillSwitch
@@ -464,29 +483,29 @@ export function AdminRolesUsersPage({ session }) {
                                   <button
                                     type="button"
                                     onClick={() => setViewUser(u)}
-                                    className="h-8 w-8 text-ink-primary hover:text-primary transition-colors inline-flex items-center justify-center"
+                                    className="h-8 w-8 border border-border-subtle bg-surface-bright hover:bg-secondary-container text-primary dark:text-primary-tint transition-colors inline-flex items-center justify-center"
                                     title={`View ${u.operatorId} Details`}
                                     aria-label={`View ${u.operatorId} Details`}
                                   >
-                                    <Icon name="open_in_new" size={16} />
+                                    <Icon name="open_in_new" size={17} />
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => setPendingResetPassword(u)}
-                                    className="h-8 w-8 text-ink-primary hover:text-primary transition-colors inline-flex items-center justify-center"
+                                    className="h-8 w-8 border border-border-subtle bg-surface-bright hover:bg-secondary-container text-primary dark:text-primary-tint transition-colors inline-flex items-center justify-center"
                                     title={`Reset Password for ${u.operatorId}`}
                                     aria-label={`Reset Password for ${u.operatorId}`}
                                   >
-                                    <Icon name="key" size={16} />
+                                    <Icon name="key" size={17} />
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => setPendingDelete(u)}
-                                    className="h-8 w-8 text-[#DC2626] hover:text-[#B91C1C] transition-colors inline-flex items-center justify-center"
+                                    className="h-8 w-8 border border-border-subtle bg-surface-bright hover:bg-secondary-container text-[#DC2626] hover:text-[#B91C1C] transition-colors inline-flex items-center justify-center"
                                     title={`Delete ${u.operatorId}`}
                                     aria-label={`Delete ${u.operatorId}`}
                                   >
-                                    <Icon name="delete" size={16} />
+                                    <Icon name="delete" size={17} />
                                   </button>
                                 </div>
                               </td>
@@ -516,6 +535,12 @@ export function AdminRolesUsersPage({ session }) {
                       </div>
                       <div className="font-medium text-ink-primary">{u.name}</div>
                       <div className="text-[12px] text-ink-secondary">{u.role}</div>
+                      <div className="font-mono text-[11.5px] text-ink-secondary">
+                        Last Login:{' '}
+                        {u.lastLoginAt
+                          ? `${formatDate(u.lastLoginAt)} ${formatTime(u.lastLoginAt)}`
+                          : 'Never'}
+                      </div>
                       <div className="flex items-center justify-between pt-2 border-t border-border-subtle gap-3">
                         <div className="flex items-center gap-3">
                           <div className="flex items-center gap-1.5">
@@ -541,29 +566,29 @@ export function AdminRolesUsersPage({ session }) {
                           <button
                             type="button"
                             onClick={() => setViewUser(u)}
-                            className="h-8 w-8 text-ink-primary hover:text-primary transition-colors inline-flex items-center justify-center"
+                            className="h-8 w-8 border border-border-subtle bg-surface-bright hover:bg-secondary-container text-primary dark:text-primary-tint transition-colors inline-flex items-center justify-center"
                             title={`View ${u.operatorId} Details`}
                             aria-label={`View ${u.operatorId} Details`}
                           >
-                            <Icon name="open_in_new" size={16} />
+                            <Icon name="open_in_new" size={17} />
                           </button>
                           <button
                             type="button"
                             onClick={() => setPendingResetPassword(u)}
-                            className="h-8 w-8 text-ink-primary hover:text-primary transition-colors inline-flex items-center justify-center"
+                            className="h-8 w-8 border border-border-subtle bg-surface-bright hover:bg-secondary-container text-primary dark:text-primary-tint transition-colors inline-flex items-center justify-center"
                             title={`Reset Password for ${u.operatorId}`}
                             aria-label={`Reset Password for ${u.operatorId}`}
                           >
-                            <Icon name="key" size={16} />
+                            <Icon name="key" size={17} />
                           </button>
                           <button
                             type="button"
                             onClick={() => setPendingDelete(u)}
-                            className="h-8 w-8 text-[#DC2626] hover:text-[#B91C1C] transition-colors inline-flex items-center justify-center"
+                            className="h-8 w-8 border border-border-subtle bg-surface-bright hover:bg-secondary-container text-[#DC2626] hover:text-[#B91C1C] transition-colors inline-flex items-center justify-center"
                             title={`Delete ${u.operatorId}`}
                             aria-label={`Delete ${u.operatorId}`}
                           >
-                            <Icon name="delete" size={16} />
+                            <Icon name="delete" size={17} />
                           </button>
                         </div>
                       </div>

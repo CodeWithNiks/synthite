@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { TableEmptyState } from '../../components/common/DataTable';
 import { Icon } from '../../components/common/Icon';
 import { Navbar } from '../../components/common/Navbar';
 import { OperatorNavDrawer } from '../../drawers/common/OperatorNavDrawer';
@@ -81,7 +82,7 @@ export function BayMasterPage({ session }) {
                   {filteredBays.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="px-4 py-10 text-center text-ink-secondary">
-                        No bays match your search.
+                        <TableEmptyState message="No bays match your search." />
                       </td>
                     </tr>
                   ) : (

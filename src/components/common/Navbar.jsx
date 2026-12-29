@@ -8,8 +8,15 @@ import { ThemeToggleButton } from './ThemeToggleButton';
 import { useToast } from './Toast';
 import { authService } from '../../services/authService';
 import { getBayDisplay, getSessionBayId } from '../../utils/bayDisplay';
+import { useAdminFrame } from '../admin/AdminFrame';
 
 export function Navbar({ session, isDrawerOpen, onToggleDrawer, showWeighbridgeId = false }) {
+  // Inside an AdminFrame (admin viewing an operator page) the menu button drives the admin sidebar.
+  const adminFrame = useAdminFrame();
+  if (!onToggleDrawer && adminFrame) {
+    isDrawerOpen = adminFrame.isDrawerOpen;
+    onToggleDrawer = adminFrame.toggle;
+  }
   const navigate = useNavigate();
   // Bay operators see their assigned bay in the navbar.
   const assignedBay = getBayDisplay(getSessionBayId(session));

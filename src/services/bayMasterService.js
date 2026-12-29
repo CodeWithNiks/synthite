@@ -30,6 +30,8 @@ function buildSeedBays() {
     const materials = MATERIAL_GROUPS[(i - 1) % MATERIAL_GROUPS.length];
     const isActive = i % 7 !== 0; // ~172 active, ~28 inactive
     const isSpecialMicro = i % 3 === 0 || i <= 10; // ~70 special micro-weighment enabled
+    const relaxationBeforeMin = [15, 20, 30, 30, 45][i % 5];
+    const relaxationAfterMin = [15, 30, 30, 45, 60][i % 5];
 
     list.push({
       id: `BAY-${padded}`,
@@ -38,6 +40,8 @@ function buildSeedBays() {
       materials,
       active: isActive,
       specialMicroWeighment: isSpecialMicro,
+      relaxationBeforeMin,
+      relaxationAfterMin,
     });
   }
   return list;
@@ -49,7 +53,13 @@ export const bayMasterService = {
       const raw = localStorage.getItem(BAY_MASTER_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map((b, idx) => ({
+            ...b,
+            relaxationBeforeMin: b.relaxationBeforeMin ?? [15, 20, 30, 30, 45][(idx + 1) % 5],
+            relaxationAfterMin: b.relaxationAfterMin ?? [15, 30, 30, 45, 60][(idx + 1) % 5],
+          }));
+        }
       }
     } catch {
       // ignore parse errors

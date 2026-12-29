@@ -22,8 +22,13 @@ function getCompanyLabel(code) {
 }
 
 export function BayOperatorDetailPage({ session, mode = 'microweighment' }) {
-  const isBayOps = mode === 'bay-ops';
-  const listPath = isBayOps ? '/bay-operator/weighments' : '/microweighment-operator/history';
+  const isAdmin = mode === 'admin';
+  const isBayOps = mode === 'bay-ops' || isAdmin;
+  const listPath = isAdmin
+    ? '/admin/bay-operator/weighments'
+    : isBayOps
+      ? '/bay-operator/weighments'
+      : '/microweighment-operator/history';
   const { id } = useParams();
   const [previewImage, setPreviewImage] = useState(null);
 
@@ -31,7 +36,7 @@ export function BayOperatorDetailPage({ session, mode = 'microweighment' }) {
   const currentInvoice = record?.invoices?.[0] || null;
 
   return (
-    <BayOperationShell isBayOps={isBayOps} session={session}>
+    <BayOperationShell isBayOps={isBayOps} admin={isAdmin} session={session}>
 
       <main className="flex-1 min-w-0 p-3 sm:p-4 lg:p-6">
         <div className="max-w-content w-full mx-auto space-y-4">

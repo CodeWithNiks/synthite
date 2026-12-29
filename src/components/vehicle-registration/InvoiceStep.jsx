@@ -6,6 +6,7 @@ import {
 } from '../../models/vehicleRegistrationModel';
 import { vehicleRegistrationService } from '../../services/vehicleRegistrationService';
 import { adminMasterDataService } from '../../services/adminMasterDataService';
+import { plantConfigService } from '../../services/plantConfigService';
 import { Icon } from '../common/Icon';
 import { SearchableSelect } from '../common/SearchableSelect';
 import { useToast } from '../common/Toast';
@@ -116,7 +117,20 @@ export function InvoiceStep({
     reader.readAsDataURL(file);
   };
 
+  // Plant Configuration › Vehicle Entry Operator › Max Invoices / Courier: Multiple Invoices
+  const plantCfg = plantConfigService.getConfig();
+  const maxInvoices = Math.max(1, Number(plantCfg.maxInvoicesPerVehicle) || 10);
+  const courierMultiAllowed = plantCfg.allowCourierMultipleInvoices !== false;
+
   const handleAddInvoice = () => {
+    if (invoices.length >= maxInvoices) {
+      showToast({
+        variant: 'error',
+        title: 'Invoice Limit Reached',
+        message: `A vehicle can carry at most ${maxInvoices} invoice(s) (Plant Configuration).`,
+      });
+      return;
+    }
     onChange([...invoices, createEmptyInvoice()]);
   };
 
@@ -207,7 +221,7 @@ export function InvoiceStep({
         <h2 className="font-display text-headline-md text-ink-primary">Invoice Details</h2>
 
         <div className="flex items-center gap-2">
-          {allowMultiple && transactionType === 'courier' && (
+          {allowMultiple && courierMultiAllowed && transactionType === 'courier' && (
             <button
               type="button"
               onClick={handleAddInvoice}

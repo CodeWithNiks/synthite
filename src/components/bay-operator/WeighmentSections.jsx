@@ -10,6 +10,9 @@ import { Icon } from "../common/Icon";
 export function WeighmentSections({ record, setPreviewImage }) {
   const [expandedWeightId, setExpandedWeightId] = useState(null);
   const [expandedAnomalyId, setExpandedAnomalyId] = useState(null);
+  // Section headers are accordions too (open by default).
+  const [microOpen, setMicroOpen] = useState(true);
+  const [anomalyOpen, setAnomalyOpen] = useState(true);
   if (!record) return null;
 
   return (
@@ -54,18 +57,25 @@ export function WeighmentSections({ record, setPreviewImage }) {
 
     {/* Micro-Weights Breakdown */}
     <section className="uws-card rounded-none overflow-hidden">
-      <header className="bg-primary text-primary-foreground px-4 py-3 flex items-center justify-between">
+      <button
+        type="button"
+        onClick={() => setMicroOpen((v) => !v)}
+        aria-expanded={microOpen}
+        className="w-full text-left bg-primary text-primary-foreground px-4 py-3 flex items-center justify-between gap-2"
+      >
         <div className="flex items-center gap-2">
           <Icon name="scale" size={19} />
           <h2 className="font-display text-title-md font-bold">
             Recorded Micro-Weights & Screening
           </h2>
         </div>
-        <span className="font-mono text-mono-sm font-bold text-primary-tint">
+        <span className="flex items-center gap-2 font-mono text-mono-sm font-bold text-primary-tint">
           {record.weights.length} WEIGHT(S)
+          <Icon name="expand_more" size={20} className={`text-primary-foreground transition-transform ${microOpen ? 'rotate-180' : ''}`} />
         </span>
-      </header>
+      </button>
 
+      {microOpen && (
       <div className="p-4 space-y-2.5">
         {record.weights.length === 0 ? (
           <div className="p-4 bg-surface-low border border-border-subtle text-body-sm text-ink-secondary text-center">
@@ -86,13 +96,13 @@ export function WeighmentSections({ record, setPreviewImage }) {
                   onClick={() =>
                     setExpandedWeightId((prev) => (prev === w.id ? '__none__' : w.id))
                   }
-                  className="w-full px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-left hover:bg-surface-low transition-colors"
+                  className="w-full px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-left bg-[#FACC15] text-[#0F172A]"
                 >
                   <div className="flex items-center gap-2.5 flex-wrap">
-                    <span className="font-mono font-bold text-primary dark:text-primary-tint">
+                    <span className="font-mono font-bold text-[#0F172A]">
                       WEIGHT {w.index}
                     </span>
-                    <span className="font-mono text-[11px] text-ink-secondary">
+                    <span className="font-mono text-[11px] text-[#0F172A]/80 font-medium">
                       Taken at {formatTime(w.time)}
                     </span>
                     {w.anomalyDetected ? (
@@ -106,13 +116,13 @@ export function WeighmentSections({ record, setPreviewImage }) {
                     )}
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
-                    <span className="font-mono font-bold text-[#16A34A]">
+                    <span className="font-mono font-bold text-[#0F172A]">
                       Net: {Number(w.netWeightKg).toFixed(2)} KG
                     </span>
                     <Icon
                       name="expand_more"
                       size={20}
-                      className={`text-ink-secondary transition-transform ${
+                      className={`text-[#0F172A] transition-transform ${
                         isExpanded ? 'rotate-180' : ''
                       }`}
                     />
@@ -222,6 +232,7 @@ export function WeighmentSections({ record, setPreviewImage }) {
           })
         )}
       </div>
+      )}
     </section>
       </>
     )}
@@ -229,15 +240,22 @@ export function WeighmentSections({ record, setPreviewImage }) {
     {/* Anomaly Weighments — runs stopped by a camera anomaly (not counted in totals) */}
     {(record.anomalyWeighments || []).length > 0 && (
       <section className="uws-card rounded-none overflow-hidden">
-        <header className="bg-[#DC2626] text-white px-4 py-3 flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => setAnomalyOpen((v) => !v)}
+          aria-expanded={anomalyOpen}
+          className="w-full text-left bg-[#DC2626] text-white px-4 py-3 flex items-center justify-between gap-2"
+        >
           <div className="flex items-center gap-2">
             <Icon name="warning" size={19} />
             <h2 className="font-display text-title-md font-bold">Anomaly Weighments</h2>
           </div>
-          <span className="font-mono text-mono-sm font-bold">
+          <span className="flex items-center gap-2 font-mono text-mono-sm font-bold">
             {record.anomalyWeighments.length} WEIGHMENT(S)
+            <Icon name="expand_more" size={20} className={`text-white transition-transform ${anomalyOpen ? 'rotate-180' : ''}`} />
           </span>
-        </header>
+        </button>
+        {anomalyOpen && (
         <div className="p-4 space-y-3">
           {record.anomalyWeighments.map((g) => {
             const anomalyWeight = (g.weights || []).find((w) => w.anomalyDetected);
@@ -248,13 +266,13 @@ export function WeighmentSections({ record, setPreviewImage }) {
                   type="button"
                   onClick={() => setExpandedAnomalyId((prev) => (prev === g.id ? null : g.id))}
                   aria-expanded={groupOpen}
-                  className="w-full px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-left hover:bg-surface-low transition-colors"
+                  className="w-full px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-left bg-[#DB2777] text-white"
                 >
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="font-mono font-bold text-[#DC2626] dark:text-[#F87171]">
+                    <span className="font-mono font-bold text-white">
                       ANOMALY WEIGHMENT {g.run}
                     </span>
-                    <span className="font-mono text-[11px] text-ink-secondary">
+                    <span className="font-mono text-[11px] text-white/85 font-medium">
                       {(g.weights || []).length} weight(s)
                     </span>
                     <span className="uws-pill bg-[#DC2626] text-white font-mono">
@@ -264,7 +282,7 @@ export function WeighmentSections({ record, setPreviewImage }) {
                   <Icon
                     name="expand_more"
                     size={20}
-                    className={`text-ink-secondary transition-transform ${groupOpen ? 'rotate-180' : ''}`}
+                    className={`text-white transition-transform ${groupOpen ? 'rotate-180' : ''}`}
                   />
                 </button>
 
@@ -282,13 +300,13 @@ export function WeighmentSections({ record, setPreviewImage }) {
                           <button
                             type="button"
                             onClick={() => setExpandedWeightId((prev) => (prev === w.id ? '__none__' : w.id))}
-                            className="w-full px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-left hover:bg-surface-low transition-colors"
+                            className="w-full px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-left bg-[#FACC15] text-[#0F172A]"
                           >
                             <div className="flex items-center gap-2.5 flex-wrap">
-                              <span className="font-mono font-bold text-primary dark:text-primary-tint">
+                              <span className="font-mono font-bold text-[#0F172A]">
                                 WEIGHT {w.index}
                               </span>
-                              <span className="font-mono text-[11px] text-ink-secondary">
+                              <span className="font-mono text-[11px] text-[#0F172A]/80 font-medium">
                                 Taken at {formatTime(w.time)}
                               </span>
                               {w.anomalyDetected ? (
@@ -299,14 +317,14 @@ export function WeighmentSections({ record, setPreviewImage }) {
                             </div>
                             <div className="flex items-center gap-3 shrink-0">
                               <span
-                                className={`font-mono font-bold ${w.anomalyDetected ? 'text-[#DC2626] line-through' : 'text-ink-secondary'}`}
+                                className={`font-mono font-bold text-[#0F172A] ${w.anomalyDetected ? 'line-through' : ''}`}
                               >
                                 Net: {Number(w.netWeightKg).toFixed(2)} KG
                               </span>
                               <Icon
                                 name="expand_more"
                                 size={20}
-                                className={`text-ink-secondary transition-transform ${open ? 'rotate-180' : ''}`}
+                                className={`text-[#0F172A] transition-transform ${open ? 'rotate-180' : ''}`}
                               />
                             </div>
                           </button>
@@ -358,6 +376,7 @@ export function WeighmentSections({ record, setPreviewImage }) {
             );
           })}
         </div>
+        )}
       </section>
     )}
     </>

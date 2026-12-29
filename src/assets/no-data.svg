@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" width="240" height="160">
+  <!-- Flat 2D "No Data": table card with empty skeleton rows and magnifier, transparent background -->
+  <rect x="28" y="22" width="184" height="116" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2.5"/>
+  <rect x="28" y="22" width="184" height="24" fill="#0F3D7A"/>
+  <rect x="42" y="31" width="44" height="6" fill="#93C5FD"/>
+  <rect x="102" y="31" width="36" height="6" fill="#93C5FD"/>
+  <rect x="154" y="31" width="40" height="6" fill="#93C5FD"/>
+
+  <!-- Empty rows -->
+  <rect x="42" y="60" width="68" height="8" fill="#E2E8F0"/>
+  <rect x="122" y="60" width="46" height="8" fill="#E2E8F0"/>
+  <line x1="42" y1="78" x2="198" y2="78" stroke="#E2E8F0" stroke-width="1.5"/>
+
+  <rect x="42" y="88" width="54" height="8" fill="#E2E8F0"/>
+  <rect x="122" y="88" width="38" height="8" fill="#E2E8F0"/>
+  <line x1="42" y1="106" x2="198" y2="106" stroke="#E2E8F0" stroke-width="1.5"/>
+
+  <rect x="42" y="116" width="62" height="8" fill="#E2E8F0"/>
+
+  <!-- Magnifier with empty slash -->
+  <g transform="translate(178 112)">
+    <rect x="14" y="14" width="9" height="28" fill="#475569" transform="rotate(-45 18.5 28)"/>
+    <circle cx="0" cy="0" r="24" fill="#FFFFFF" stroke="#2563EB" stroke-width="7"/>
+    <circle cx="0" cy="0" r="17" fill="#DBEAFE"/>
+    <line x1="-8" y1="8" x2="8" y2="-8" stroke="#F97316" stroke-width="4" stroke-linecap="square"/>
+  </g>
+</svg>

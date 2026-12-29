@@ -1,0 +1,10 @@
+# Apache: send every app route (e.g. /uws_synthite_fc/bay-operator/records) to index.html
+# so refreshing or opening a deep link does not return 404.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /uws_synthite_fc/
+  RewriteRule ^index\.html$ - [L]
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule . /uws_synthite_fc/index.html [L]
+</IfModule>

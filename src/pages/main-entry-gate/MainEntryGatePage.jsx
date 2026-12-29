@@ -11,6 +11,7 @@ import { Navbar } from '../../components/common/Navbar';
 import { SearchableSelect } from '../../components/common/SearchableSelect';
 import { useToast } from '../../components/common/Toast';
 import { mainGateHistoryService } from '../../services/mainGateHistoryService';
+import { plantConfigService } from '../../services/plantConfigService';
 import {
   vehicleRegistrationService,
   createPlateCanvasDataUrl,
@@ -659,7 +660,8 @@ export function MainEntryGatePage({ session }) {
                       )}
                     </div>
 
-                    {!statusOk && (
+                    {/* Plant Configuration › Gate Entry Operator › Entry Override Allowed */}
+                    {!statusOk && plantConfigService.getConfig().gateEntryOverrideAllowed !== false && (
                       <button
                         type="button"
                         onClick={async () => {
